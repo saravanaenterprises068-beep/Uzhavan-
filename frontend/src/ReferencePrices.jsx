@@ -1,23 +1,17 @@
-// Public catalogue snapshot only. Never use these figures for a cart or payment.
-const packs = [
-  ["Ponni Raw Rice", "5 kg", 485],
-  ["Red Matta Rice", "5 kg", 585],
-  ["Seeraga Samba", "5 kg", 845],
-  ["Sona Masuri", "10 kg", 875],
-];
+import catalogue from "./catalogue.json";
+
+export const listedProducts = catalogue.products;
+
+export function Enquire({product, copy}) {
+  const text = "Hello Uzhavan, please confirm the current price and availability of " + product.name + " (" + product.weight + ") and the MSS pickup charges.";
+  return <a className="pack-enquiry" tabIndex={copy ? -1 : undefined}
+    href={"https://wa.me/919952499582?text=" + encodeURIComponent(text)}
+    target="_blank" rel="noopener noreferrer">Ask on WhatsApp</a>;
+}
 
 export default function ReferencePrices() {
-  return <section className="reference-prices" aria-label="Rice price guide">
-    <h2>Rice price guide</h2>
-    <p role="status">Online ordering and stock checks are temporarily unavailable. These prices were listed on 25 December 2026. Please confirm today's price and availability with us.</p>
-    <table>
-      <thead><tr><th scope="col">Rice variety</th><th scope="col">Pack</th><th scope="col">Price (INR)</th></tr></thead>
-      <tbody>{packs.map(([name, weight, price]) =>
-        <tr key={name}><th scope="row">{name}</th><td>{weight}</td><td>&#8377;{price}</td></tr>
-      )}</tbody>
-    </table>
-    <p>MSS counter pickup freight is separate from the pack price.</p>
-    <a href="/contact-us/">Contact Us</a>
-    <button type="button" onClick={() => location.reload()}>Retry live prices</button>
-  </section>;
+  return <p className="catalogue-note" role="status">
+    Prices per pack as of {catalogue.date}. Online checkout is unavailable.
+    Confirm availability, price and MSS pickup charges with us on WhatsApp.
+  </p>;
 }

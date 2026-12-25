@@ -46,16 +46,14 @@
   .seller-record > div, .order-seller {flex-direction:column; align-items:start; gap:4px}
 }
 
-.reference-prices {
-  box-sizing:border-box; max-width:760px; margin:0 auto; padding:clamp(16px,3vw,32px);
-  text-align:left; background:#fffaf3; border:1px solid #e7d8c7; border-radius:16px; color:#412b21;
-}
-.reference-prices h2 {margin:0 0 12px; font-size:clamp(24px,3vw,32px); color:#863b28}
-.reference-prices p {margin:12px 0; color:#614b40; font-size:15px; line-height:1.6}
-.reference-prices table {width:100%; border-collapse:collapse; font-size:clamp(14px,2vw,16px)}
-.reference-prices :is(th,td) {padding:12px 4px; text-align:left; border:0; border-bottom:1px solid #e7d8c7}
-.reference-prices tr > :last-child {text-align:right; color:#843722; font-weight:700}
-.reference-prices td {white-space:nowrap}
-.reference-prices :is(a,button) {display:inline-block; margin:4px 12px 0 0; padding:12px; border:1px solid #843722; border-radius:8px; font-family:inherit; font-size:14px; font-weight:600; line-height:1.4; cursor:pointer; color:#843722; background:transparent}
-.reference-prices a {background:#843722; color:white}
 #store-catalogue {scroll-margin-top:105px}
+.grain-shop .catalogue-note, #store-catalogue .catalogue-note, #featured-store .catalogue-note {
+  margin:0 auto 22px; padding:14px 18px; background:#fff7ea; border:1px solid #ebd3b5;
+  color:#673623; border-radius:12px; max-width:850px; line-height:1.55; font-size:15px;
+}
+.grain-buttons a.pack-enquiry, .product-info-footer a.pack-enquiry {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 16px;
+  color:white; background:#8c3d2b; border-radius:10px; font-size:15px; font-weight:600; text-decoration:none;
+}
+.grain-buttons a.pack-enquiry {flex:1}
+.grain-buttons a.pack-enquiry:hover, .product-info-footer a.pack-enquiry:hover {background:#692b1e}

@@ -1,0 +1,37 @@
+{
+  "date": "25 December 2026",
+  "products": [
+    {
+      "id": "ponni-raw",
+      "highlight": "Everyday favourite",
+      "price": 485,
+      "name": "Ponni Raw Rice",
+      "weight": "5 kg",
+      "description": "A familiar everyday grain with a soft bite and gentle aroma."
+    },
+    {
+      "id": "red-matta",
+      "highlight": "Earthy & hearty",
+      "price": 585,
+      "name": "Red Matta Rice",
+      "weight": "5 kg",
+      "description": "A hearty red-husk grain with a pleasantly earthy character."
+    },
+    {
+      "id": "seeraga-samba",
+      "highlight": "For the feast",
+      "price": 845,
+      "name": "Seeraga Samba",
+      "weight": "5 kg",
+      "description": "Small-grain rice with a fragrant finish, made for a special biryani."
+    },
+    {
+      "id": "sona-masuri",
+      "highlight": "A family staple",
+      "price": 875,
+      "name": "Sona Masuri",
+      "weight": "10 kg",
+      "description": "Light, tender grains that sit beautifully beside a weekday meal."
+    }
+  ]
+}
