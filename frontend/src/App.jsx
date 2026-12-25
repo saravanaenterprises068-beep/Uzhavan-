@@ -325,7 +325,7 @@ function RiceTrail({ flight, onFinish }) {
   );
 }
 
-function Header({ cartCount = 0, onOpenCart, onProfile }) {
+function Header({ onProfile }) {
   const [flight, setFlight] = useState(null);
   function navigate(event) {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -353,9 +353,6 @@ function Header({ cartCount = 0, onOpenCart, onProfile }) {
         </nav>
         <div className="header-actions">
           <button className="profile-button" aria-label="My profile and orders" aria-haspopup="dialog" onClick={onProfile}><Icon name="profile" size={21} /></button>
-          <button className="cart-button" onClick={onOpenCart} aria-label={`Open basket with ${cartCount} items`}>
-            <Icon name="bag" size={19} /><span>Basket</span><span className="cart-count" aria-live="polite">{cartCount}</span>
-          </button>
         </div>
       </header>
     </>
@@ -502,12 +499,12 @@ function ProductCard({ saved, toggle, product, onAdd, onPreview, revealDelay = 0
   );
 }
 
-function HomePage({ wishlist, toggle, onProfile, storeData, onPreview, onAdd, onOpenCart, cartCount }) {
+function HomePage({ wishlist, toggle, onProfile, storeData, onPreview, onAdd }) {
   const { products, gifts } = storeData;
   const activeGifts = gifts.filter((gift) => gift.active).sort((a, b) => a.minimumSpend - b.minimumSpend);
   return (
     <>
-      <Header onProfile={onProfile} cartCount={cartCount} onOpenCart={onOpenCart} />
+      <Header onProfile={onProfile} />
       <main id="main">
         <section className="hero">
           <HarvestScene />
@@ -631,14 +628,19 @@ function PaddyEdge() {
   );
 }
 
-function BasketEntrance() {
+function BasketEntrance({ entryTarget }) {
   const frame = useRef(null);
   useLayoutEffect(() => {
-    const button = document.querySelector(".cart-button, .grain-cart").getBoundingClientRect();
-    const x = button.left + button.width / 2 - innerWidth / 2;
-    const y = button.top + button.height / 2 - innerHeight / 2;
+    const button = entryTarget?.isConnected ? entryTarget : document.querySelector(".cart-button, .grain-cart");
+    if (!button) {
+      frame.current.style.display = "none";
+      return;
+    }
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2 - innerWidth / 2;
+    const y = rect.top + rect.height / 2 - innerHeight / 2;
     frame.current.style.setProperty("--entrance-start", `translate(${x}px, ${y}px) scale(.06)`);
-  }, []);
+  }, [entryTarget]);
   return (
     <div className="basket-entrance" aria-hidden="true" ref={frame}>
       <div className="farm-horizon"><img src="/ploughing-team.svg" alt="" /></div>
@@ -659,7 +661,7 @@ function BasketEntrance() {
   );
 }
 
-export function CartDialog({ onBrowse, items, products, gifts, onClose, onQuantity, onRemove }) {
+export function CartDialog({ onBrowse, items, products, gifts, onClose, onQuantity, onRemove, entryTarget }) {
   const dialogRef = useRef(null);
   useDialogFocus(dialogRef, onClose);
   const cartItems = items.map((item) => ({ ...item, product: products.find((product) => product.id === item.productId) })).filter((item) => item.product);
@@ -678,7 +680,7 @@ export function CartDialog({ onBrowse, items, products, gifts, onClose, onQuanti
   }
   return (
     <div className="overlay basket-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <BasketEntrance />
+      <BasketEntrance entryTarget={entryTarget} />
       <section ref={dialogRef} className="dialog cart-dialog harvest-cart" role="dialog" aria-modal="true" aria-labelledby="cart-heading">
         <div className="dialog-header">
           <div>
@@ -1062,6 +1064,41 @@ function AdminLogin({ onSubmit, error, busy }) {
 
 const emptyAccount = { profile: null, addresses: [], wishlist: [], preferences: {} };
 
+function CustomerAuthDialog({ returnFocus, onClose }) {
+  const dialogRef = useRef(null);
+  const [Auth, setAuth] = useState(null);
+  const [signup, setSignup] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    let active = true;
+    Promise.all([import("./CustomerPages.jsx"), import("./customer.css")])
+      .then(([module]) => { if (active) setAuth(() => module.Auth); })
+      .catch(() => { if (active) setError("The account form could not be loaded. Please close this dialog and try again."); });
+    return () => {
+      active = false;
+      if (dialog.open) dialog.close();
+      if (returnFocus?.isConnected) returnFocus.focus();
+    };
+  }, [returnFocus]);
+  useEffect(() => {
+    requestAnimationFrame(() => {
+      if (dialogRef.current?.open) dialogRef.current.querySelector('[name="email"]')?.focus();
+    });
+  }, [Auth, signup]);
+  return <dialog ref={dialogRef} className="account-auth-dialog" aria-label={signup ? "Create an account" : "Log in"}
+    onCancel={event => { event.preventDefault(); onClose(); }}
+    onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <button className="account-auth-close" type="button" aria-label="Close account form" onClick={onClose}>×</button>
+    <div className="members account-auth-members">
+      {Auth
+        ? <Auth key={signup ? "signup" : "login"} signup={signup} onModeChange={setSignup} />
+        : <p role={error ? "alert" : "status"}>{error || "Loading account form…"}</p>}
+    </div>
+  </dialog>;
+}
+
 function App() {
   const [storeData, setStoreData] = useState(null);
   const [loadError, setLoadError] = useState("");
@@ -1069,8 +1106,13 @@ function App() {
   const [delivery, setDelivery] = useState(null);
   const [preview, setPreview] = useState(null);
   const [buyNow, setBuyNow] = useState(null);
-  const [cartOpen, setCartOpen] = useState(() => isShop && new URLSearchParams(location.search).has("cart"));
+  const [cartOrigin, setCartOrigin] = useState(null);
+  const [cartOpen, setCartOpen] = useState(false);
   const [account, setAccount] = useState(emptyAccount);
+  const [customerSession, setCustomerSession] = useState({ status: "loading", user: null });
+  const [loginOpen, setLoginOpen] = useState(false);
+  const loginReturnFocus = useRef(null);
+  const initialCartRequest = useRef(isShop && new URLSearchParams(location.search).has("cart"));
   function toggleSaved(id) {
     setAccount(current => ({
       ...current, wishlist: current.wishlist.includes(id)
@@ -1099,6 +1141,44 @@ function App() {
   const [adminAuthError, setAdminAuthError] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
+
+  function requestLogin(opener) {
+    loginReturnFocus.current = opener;
+    setCartOpen(false);
+    setLoginOpen(true);
+  }
+
+  function clearGuestBasket() {
+    setCart([]);
+    try {
+      localStorage.removeItem(basketKey);
+    } catch {
+      setToast("Your browser cannot clear the saved basket.");
+    }
+  }
+
+  useEffect(() => {
+    if (isAdmin) return undefined;
+    let active = true;
+    api("/api/account").then(user => {
+      if (!active) return;
+      setCustomerSession({ status: "ready", user });
+      if (!user && isShop) clearGuestBasket();
+    }).catch(error => {
+      if (!active) return;
+      setCustomerSession({ status: "error", user: null });
+      setToast(`Unable to verify your sign-in: ${error.message}`);
+    });
+    return () => { active = false; };
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!initialCartRequest.current || customerSession.status === "loading") return;
+    initialCartRequest.current = false;
+    if (customerSession.status === "error") return;
+    if (customerSession.user) setCartOpen(true);
+    else requestLogin(null);
+  }, [customerSession]);
 
   async function reloadStore() {
     const nextStore = await api("/api/store");
@@ -1162,13 +1242,30 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  function addToCart(product) {
+  async function addToCart(product, opener) {
+    let user;
+    try {
+      user = await api("/api/account");
+    } catch (error) {
+      setToast(`Unable to verify your sign-in: ${error.message}`);
+      return;
+    }
+    if (!user) {
+      setCustomerSession({ status: "ready", user: null });
+      clearGuestBasket();
+      requestLogin(opener);
+      return;
+    }
+    setCustomerSession({ status: "ready", user });
     const existing = cart.find((item) => item.productId === product.id);
     if (existing && existing.quantity >= Math.min(100, product.stock)) {
       setToast(`Only ${product.stock} pack(s) of ${product.name} are available.`);
       return;
     }
-    if (isShop) setCartOpen(true);
+    if (isShop) {
+      setCartOrigin(opener);
+      setCartOpen(true);
+    }
     const source = document.querySelector(`[data-rice-id="${CSS.escape(product.id)}"]`);
     if (!source || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
       if (!isShop) setToast(`${product.name} added to your basket.`);
@@ -1248,11 +1345,12 @@ function App() {
     <>
       {isAdmin
         ? <AdminPage storeData={storeData} onReload={reloadStore} onLogout={logoutAdmin} />
-        : <RiceShop products={storeData.products} basket={cart} onAdd={addToCart} onBuy={product=>location.assign("/checkout?product="+encodeURIComponent(product.id))} openCart={() => setCartOpen(true)} />}
+        : <RiceShop products={storeData.products} basket={cart} onAdd={addToCart} onBuy={product=>location.assign("/checkout?product="+encodeURIComponent(product.id))} />}
+      {loginOpen && <CustomerAuthDialog returnFocus={loginReturnFocus.current} onClose={() => setLoginOpen(false)} />}
       {delivery && <BasketDelivery delivery={delivery} onFinish={setDelivery} />}
       {preview && <ProductPreview product={preview} onClose={() => setPreview(null)} onAdd={addToCart}
         onBuy={product => { setPreview(null); setBuyNow(product); }} />}
-      {(cartOpen || buyNow) && <CartDialog profile={{ name: "", phone: "", email: "", ...account.profile, address: account.addresses[0]?.address || "" }} direct={Boolean(buyNow)} items={buyNow ? [{ productId: buyNow.id, quantity: 1 }] : cart} products={storeData.products} gifts={storeData.gifts} hubs={storeData.hubs} paymentMode={storeData.paymentMode} onClose={() => { setCartOpen(false); setBuyNow(null); }} onQuantity={setCartQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.productId !== id))} onComplete={completeOrder} />}
+      {(cartOpen || buyNow) && <CartDialog profile={{ name: "", phone: "", email: "", ...account.profile, address: account.addresses[0]?.address || "" }} direct={Boolean(buyNow)} items={buyNow ? [{ productId: buyNow.id, quantity: 1 }] : cart} products={storeData.products} gifts={storeData.gifts} hubs={storeData.hubs} paymentMode={storeData.paymentMode} entryTarget={cartOrigin} onClose={() => { setCartOpen(false); setBuyNow(null); setCartOrigin(null); }} onQuantity={setCartQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.productId !== id))} onComplete={completeOrder} />}
       {profileOpen && <Account account={account} orders={orders} store={storeData} money={money}
         basketTotal={cart.reduce((total, item) => total + item.quantity * (storeData.products.find(p => p.id === item.productId)?.price || 0), 0)}
         update={changes => setAccount(current => ({ ...current, ...changes }))} toggle={toggleSaved}

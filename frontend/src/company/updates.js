@@ -29,10 +29,7 @@ function showContact(root, contact) {
     if (contact.address) branch.append(element("span", contact.address));
     if (phone) branch.append(call());
     if (contact.email) branch.append(element("a", contact.email, "mailto:" + contact.email));
-    const poonamallee = element("div", "");
-    poonamallee.append(element("strong", "Poonamallee Branch"),
-      element("a", "Saravana Rice Mart ↗", "https://share.google/xndKghEhO0r1QTEUS"));
-    slot.replaceChildren(poonamallee, branch);
+    slot.replaceChildren(branch);
     if (phone) for (const label of ["B2B", "Drumstick supply", "Exports"]) {
       const group = element("div", "");
       group.append(element("strong", label), call());

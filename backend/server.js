@@ -9,6 +9,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+// Local development only. Render supplies its own environment variables.
+if (process.env.NODE_ENV !== "production" && process.loadEnvFile) {
+  try {
+    process.loadEnvFile(fileURLToPath(new URL("./.env", import.meta.url)));
+  } catch (error) {
+    if (error.code !== "ENOENT") throw error;
+  }
+}
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
 const dataDirectory = process.env.STORE_DATA_DIR || join(dirname(fileURLToPath(import.meta.url)), "data");

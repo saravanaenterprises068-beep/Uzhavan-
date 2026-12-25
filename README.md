@@ -20,6 +20,19 @@ Open the homepage at `http://localhost:5173/`, the shop at `/shop`, or the dashb
 - Checkout collects only the rice total online. The pickup counter collects freight separately. Demo checkout simulates payment and does not send messages.
 - Storefront sections and products reveal as they enter the viewport and fade out as they leave. Reduced-motion preferences disable these effects.
 
+## Resend email verification for customer accounts
+
+Signup and login send a six-digit code using the Resend SDK and [Resend HTTPS API](https://resend.com/docs/api-reference/emails/send-email). This avoids the SMTP port restrictions on [Render Free](https://render.com/docs/free).
+
+1. [Verify a sender domain](https://resend.com/domains) in Resend using the DNS records it provides.
+2. [Create a sending API key](https://resend.com/api-keys). Set `RESEND_API_KEY` in the backend environment only.
+3. Set `RESEND_FROM_EMAIL` to a plain address on the verified domain, for example `otp@yourdomain.com`. For testing only, `onboarding@resend.dev` can send to the Resend account owner's email.
+4. Save and redeploy the backend. Missing credentials or a rejected send prevent account creation and login. Guest checkout and admin access are separate.
+
+Render Free uses an ephemeral filesystem. The current JSON store needs durable storage for real orders and accounts.
+
+Codes expire after five minutes or five failed guesses. Resending after 60 seconds replaces the prior code. Pending codes are held in memory on the single backend instance. Request a new code after restarting it. Use `node --test backend/checkout.test.js` to test with a mocked mailer.
+
 ## WhatsApp requests and follow-up
 
 Complete the sender setup below. Set WHATSAPP_STAFF_NUMBER to a separate receiving WhatsApp number with country code, digits only. Configure approved templates with these body parameters in order.

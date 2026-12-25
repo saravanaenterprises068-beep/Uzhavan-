@@ -11,6 +11,8 @@ const commerce = shop || customer || path === "/admin";
 if (path === "/demo") location.replace("/");
 const fonts = document.createElement("link");
 fonts.rel = "stylesheet";
+fonts.media = "print";
+fonts.onload = () => { fonts.media = "all"; };
 fonts.href = "https://fonts.googleapis.com/css2?family=" + (commerce
   ? "DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap"
   : "Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Cormorant+Garamond:ital,wght@0,300..700;1,300..700&display=swap");

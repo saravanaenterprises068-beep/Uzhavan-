@@ -26,7 +26,18 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   let sender = "+91 99524 99582";
   const sent = [];
   const payment = {id:"pay_mock", order_id:"order_mock",status:"captured",currency:"INR"};
+  const mail = [];
+  Object.assign(process.env,{RESEND_FROM_EMAIL:"test@example.test",RESEND_API_KEY:"mock"});
   globalThis.fetch = async (path, options) => {
+    if (path === "https://api.resend.com/emails") {
+      assert.equal(options.method,"POST");
+      assert.equal(new Headers(options.headers).get("authorization"),"Bearer mock");
+      const message=JSON.parse(options.body);
+      assert.equal(message.from,"test@example.test");
+      if (message.to==="rejected@example.test") return Response.json({message:"Rejected"},{status:403});
+      mail.push(message);
+      return Response.json({id:"mock-message-id"});
+    }
     if (path === "https://api.razorpay.com/v1/orders") {
       amount = JSON.parse(options.body).amount;
       return Response.json({id:payment.order_id});
@@ -52,13 +63,35 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   for (const change of [{freight:0},{subtotal:1},{hubId:"invalid"},{customer:{phone:"123"}}]) {
     assert.equal((await post("payment/start",{...data,...change})).status,change.subtotal ? 409 : 400);
   }
+  const rejected = await post("account/signup",{...data.customer,email:"rejected@example.test",password:"test-only-password"});
+  assert.equal(rejected.status,503);
+  assert.equal(rejected.headers.get("set-cookie"),null);
+  assert.equal((await rejected.json()).challengeId,undefined);
   const signup = async email => {
     const response = await post("account/signup",{...data.customer,email,password:"test-only-password"});
-    assert.equal(response.status,200);
-    return response.headers.get("set-cookie").split(";")[0];
+    assert.equal(response.status,202);
+    assert.equal(response.headers.get("set-cookie"),null);
+    const {challengeId}=await response.json();
+    assert.equal(mail.at(-1).to,email);
+    const code=mail.at(-1).text.match(/\b[0-9]{6}\b/)[0];
+    assert.ok(mail.at(-1).html.includes(`<strong>${code}</strong>`));
+    const verify=code=>post("account/verify",{challengeId,code});
+    assert.equal((await verify(code==="111111"?"222222":"111111")).status,400);
+    const verified=await verify(code);
+    assert.equal(verified.status,200);
+    assert.equal((await verify(code)).status,400);
+    return verified.headers.get("set-cookie").split(";")[0];
   };
   const buyer = await signup("buyer@example.test");
   const other = await signup("other@example.test");
+  const loginRequest = await post("account/login",{email:"buyer@example.test",password:"test-only-password"});
+  assert.equal(loginRequest.status,202);
+  assert.equal(loginRequest.headers.get("set-cookie"),null);
+  assert.match(mail.at(-1).text,/log in to Uzhavan/);
+  const loginCode=mail.at(-1).text.match(/\b[0-9]{6}\b/)[0];
+  const verifiedLogin=await post("account/verify",{challengeId:(await loginRequest.json()).challengeId,code:loginCode});
+  assert.equal(verifiedLogin.status,200);
+  assert.ok(verifiedLogin.headers.get("set-cookie"));
   const orders = cookie => http(url+"/api/account/orders",{headers:{cookie}});
   assert.equal((await orders("")).status,401);
   data.accountCheckout=true;

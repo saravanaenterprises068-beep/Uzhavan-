@@ -4,33 +4,68 @@ import {readBasket, basketKey} from "./RiceShop";
 import {ParcelCheckout, Tracking} from "./ParcelCheckout";
 import "./customer.css";
 
-function Auth({signup}) {
+export function Auth({signup, onModeChange, next: nextParam}) {
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
-  const next = new URLSearchParams(location.search).get("next");
+  const next = nextParam ?? new URLSearchParams(location.search).get("next");
   const back = /^\/checkout(\?product=[\w%-]+)?$/.test(next) ? next : "/profile";
+  const [challenge,setChallenge]=useState(null);
+  const [seconds,setSeconds]=useState(0);
+  useEffect(()=>{
+    if (!seconds) return;
+    const timer=setTimeout(()=>setSeconds(seconds-1),1000);
+    return ()=>clearTimeout(timer);
+  },[seconds]);
   async function submit(event) {
     event.preventDefault();
-    const fields=Object.fromEntries(new FormData(event.currentTarget));
+    if (busy) return;
+    const form=event.currentTarget;
+    const fields=Object.fromEntries(new FormData(form));
     setBusy(true);
+    setError("");
     try {
-      await api("/api/account/"+(signup?"signup":"login"),{method:"POST",body:JSON.stringify(fields)});
-      location.replace(back);
-    } catch(e){setError(e.message);setBusy(false)}
+      if (challenge && event.nativeEvent.submitter?.value!=="resend") {
+        await api("/api/account/verify",{method:"POST",body:JSON.stringify({challengeId:challenge.challengeId,code:fields.code})});
+        location.replace(back);
+        return;
+      }
+      delete fields.code;
+      const result=await api("/api/account/"+(signup?"signup":"login"),{method:"POST",body:JSON.stringify(fields)});
+      setChallenge(result);
+      setSeconds(60);
+    } catch(e){setError(e.message)}
+    finally {setBusy(false)}
   }
   return <main className="member-auth">
-    <div className="member-art"><span>From the fields of Tamil Nadu</span><h2>Rice with roots.</h2></div>
+    <div className="member-art">
+        <div className="auth-harvest" aria-hidden="true">
+          {Array.from({length:18}, (_,i) => <i key={i} style={{
+            left: (i*37 % 97)+"%", animationDelay: (i*73 % 390)+"ms",
+            "--drift": (i*17 % 64 - 32)+"px", "--spin": (i%2 ? 195 : -165)+"deg"
+          }}/>)}
+        </div>
+        <span>From the fields of Tamil Nadu</span><h2>Rice with roots.</h2></div>
     <form onSubmit={submit}>
       <p className="mini-kicker">UZHAVAN · MY ACCOUNT</p>
+      <div hidden={!!challenge}>
       <h1>{signup?"Create an account":"Welcome back"}</h1>
       <p>{signup?"Keep your bills, certificates and parcel details together.":"Log in to track your rice orders."}</p>
       {signup && <><label>Full name<input required name="name" autoComplete="name" maxLength={100}/></label>
         <label>Mobile number<input required type="tel" name="phone" autoComplete="tel-national" pattern="[6-9][0-9]{9}" placeholder="10-digit mobile number"/></label></>}
       <label>Email address<input required type="email" name="email" autoComplete="email" maxLength={160}/></label>
       <label>Password<input required type="password" minLength={8} maxLength={128} name="password" placeholder="At least 8 characters" autoComplete={signup?"new-password":"current-password"}/></label>
+      </div>
+      {challenge && <div key={challenge.challengeId}>
+        <h1>Check your email</h1>
+        <p role="status">Enter the six-digit code sent to <strong>{challenge.email}</strong>. It expires in five minutes.</p>
+        <label>Verification code<input autoFocus required name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} placeholder="000000"/></label>
+      </div>}
       {error && <p role="alert">{error}</p>}
-      <button disabled={busy} className="button button-primary">{busy?"Please wait…":signup?"Sign up":"Log in"}</button>
-      <p>{signup?"Already registered? ":"New to Uzhavan? "}<a href={(signup?"/login":"/signup")+"?next="+encodeURIComponent(back)}>{signup?"Log in":"Sign up"}</a></p>
+      <button disabled={busy} className="button button-primary">{busy?"Please wait…":challenge?"Verify code":signup?"Sign up":"Log in"}</button>
+      {challenge ? <div className="otp-actions">
+        <button type="submit" formNoValidate value="resend" disabled={busy || seconds>0}>{seconds ? "Resend in "+seconds+"s" : "Resend code"}</button>
+        <button type="button" disabled={busy} onClick={()=>{setChallenge(null);setError("")}}>Edit details</button>
+      </div> : <p>{signup?"Already registered? ":"New to Uzhavan? "}<a href={(signup?"/login":"/signup")+"?next="+encodeURIComponent(back)} onClick={onModeChange?event=>{event.preventDefault();onModeChange(!signup)}:undefined}>{signup?"Log in":"Sign up"}</a></p>}
     </form>
   </main>;
 }

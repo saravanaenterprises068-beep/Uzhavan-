@@ -4,13 +4,50 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#f5eee4" />
-    <meta name="description" content="Explore South Indian rice varieties, manufacturing and exports from Ramajeyam Rice." />
-    <title>Ramajeyam Rice</title>
+    <meta name="description" content="Explore South Indian rice varieties, manufacturing and exports from Uzhavan by Saravana Rice." />
+    <title>Uzhavan by Saravana Rice</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <style>
+      /* Paint before the route bundle and its styles arrive. */
+      html { background:#fcf7ef }
+      #rice-wait {
+        position:fixed; inset:0; z-index:999999; pointer-events:none;
+        display:grid; place-content:center; justify-items:center; gap:18px;
+        color:#883923; background:radial-gradient(ellipse at center,#fffdf7,#f6ebdb);
+        font:600 30px/1 Georgia,serif;
+        transition:opacity .24s ease-out, visibility .24s;
+      }
+      #root:not(:empty) + #rice-wait { opacity:0; visibility:hidden }
+      #rice-wait svg { width:68px; height:58px; overflow:visible }
+      #rice-wait ellipse { fill:#d79939; animation:rice-pour 1.05s ease-in infinite; transform-origin:center; transform-box:fill-box }
+      #rice-wait ellipse:nth-child(2) { animation-delay:-.34s }
+      #rice-wait ellipse:nth-child(3) { animation-delay:-.7s }
+      @keyframes rice-pour {
+        0% { opacity:0; transform:translate(-6px,-14px) rotate(-55deg) }
+        22%,74% { opacity:1 }
+        100% { opacity:0; transform:translate(4px,21px) rotate(95deg) }
+      }
+      @view-transition { navigation:auto }
+      ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.24s }
+      @media (prefers-reduced-motion:reduce) {
+        #rice-wait { transition:none }
+        #rice-wait ellipse, ::view-transition-old(root), ::view-transition-new(root) { animation:none }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="rice-wait" role="status" aria-label="Loading Uzhavan">
+      <svg viewBox="0 0 68 58" aria-hidden="true">
+        <ellipse cx="21" cy="12" rx="2.7" ry="7"/>
+        <ellipse cx="34" cy="6" rx="2.7" ry="7"/>
+        <ellipse cx="46" cy="13" rx="2.7" ry="7"/>
+        <path fill="currentColor" d="M5 30h58c-2 14-13 23-29 23S7 44 5 30M23 54h22v3H23z"/>
+        <path stroke="#f2cf90" stroke-width="2" d="M8 36h52"/>
+      </svg>
+      Uzhavan
+    </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

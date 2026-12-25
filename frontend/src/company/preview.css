@@ -138,10 +138,17 @@
 }
 .value-item { scroll-snap-align:start; }
 .value-arrows { display:flex; justify-content:center; align-items:center; gap:16px; margin-top:20px; }
-.value-arrows span { font-size:14px; min-width:74px; color:#704831; text-align:center; font-variant-numeric:tabular-nums; }
-.value-arrows button { border-radius:50%; width:44px; height:44px; background:#8c3d2b; color:white; font-size:22px; transition:background .2s; }
-.value-arrows button:not(:disabled):hover { background:#612619; }
-.value-arrows button:disabled { background:#eadfd3; color:#896e60; cursor:default; }
+.value-arrows button {
+  display:grid; place-items:center; flex:0 0 48px; width:48px; height:48px;
+  border:1px solid #efdccf; border-radius:50%; background:transparent; color:#8c3d2b;
+  transition:background .2s, border-color .2s, color .2s, transform .2s;
+}
+.value-arrows button svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.value-arrows button:last-of-type:not(:disabled) { border-color:#f0b58b; background:#f0b58b; color:#321d17; }
+.value-arrows button:not(:disabled):hover { transform:translateY(-1px); border-color:#8c3d2b; }
+.value-arrows button:last-of-type:not(:disabled):hover { background:#e9a678; }
+.value-arrows button:disabled { border-color:#eee5dc; background:transparent; color:#eadfd3; cursor:default; }
+.value-arrows button:focus-visible { outline:3px solid #8c3d2b; outline-offset:3px; }
 @media(max-width:1000px) { #values .container { --count:2; } }
 @media(max-width:640px) { #values .container { --count:1; } }
 .value-item {

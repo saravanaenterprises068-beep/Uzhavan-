@@ -33,20 +33,18 @@ function Shelf({ products, onAdd, selected, onBuy, basket, copy = false }) {
       </a>
       {selected && <p>{product.description}</p>}
       <div className="grain-buttons">
-        <button tabIndex={copy ? -1 : undefined} disabled={full} onClick={() => onAdd(product)}>{!product.stock ? "Sold out" : full ? "All available packs in cart" : "Add to cart"}</button>
+        <button tabIndex={copy ? -1 : undefined} disabled={full} onClick={event => onAdd(product, event.currentTarget)}>{!product.stock ? "Sold out" : full ? "All available packs in cart" : "Add to cart"}</button>
         {selected && <button disabled={!product.stock} onClick={() => onBuy(product)}>Buy now</button>}
       </div>
     </article>;
   })}</div>;
 }
 
-export function RiceShop({ products, basket, onAdd, onBuy, openCart }) {
+export function RiceShop({ products, basket, onAdd, onBuy }) {
   const id = new URLSearchParams(location.search).get("product");
   const selected = products.find(p => p.id === id);
   return <div className="grain-shop">
-    <header><a href="/">Uzhavan<small>BY SARAVANA RICE Mart</small></a>
-      <button className="cart-button" onClick={openCart}>Cart ({basket.reduce((n,i)=>n+i.quantity,0)})</button>
-    </header>
+    <header><a href="/">Uzhavan<small>BY SARAVANA RICE Mart</small></a></header>
     <main className="grain-shelf" id="our-rice">
       <Tracking token={localStorage.getItem("uzhavan-last-tracking")} />
       <a href={id ? "/shop" : "/#products"}>← {id ? "All rice varieties" : "Home"}</a>
@@ -58,18 +56,27 @@ export function RiceShop({ products, basket, onAdd, onBuy, openCart }) {
   </div>;
 }
 
-function Featured({ openCart }) {
+function Featured({ openCart, requireCustomer }) {
   const [products, setProducts] = useState(null);
-  const [basket, setBasket] = useState(readBasket);
+  const [basket, setBasket] = useState([]);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   useEffect(() => {
     function load() {
-      setBasket(readBasket());
-      fetch("/api/store", {cache:"no-store"}).then(response => {
-        if (!response.ok) throw Error();
-        return response.json();
-      }).then(store => { setProducts(store.products); setError(""); })
-        .catch(() => setError("Rice prices are unavailable. Please try again."));
+      Promise.all([
+        fetch("/api/store", {cache:"no-store"}),
+        fetch("/api/account", {cache:"no-store", credentials:"same-origin"}),
+      ]).then(async ([storeResponse, accountResponse]) => {
+        if (!storeResponse.ok || !accountResponse.ok) throw Error();
+        const [store, account] = await Promise.all([storeResponse.json(), accountResponse.json()]);
+        if (account) setBasket(readBasket());
+        else {
+          setBasket([]);
+          localStorage.removeItem(basketKey);
+        }
+        setProducts(store.products);
+        setError("");
+      }).catch(() => setError("Unable to load rice or verify your account. Please try again."));
     }
     load();
     window.addEventListener("basketchange", load);
@@ -79,7 +86,14 @@ function Featured({ openCart }) {
       window.removeEventListener("basketchange", load);
     };
   }, []);
-  function add(product) {
+  async function add(product, opener) {
+    try {
+      if (!await requireCustomer(opener)) return;
+    } catch {
+      setNotice("Unable to verify your sign-in. Please try again.");
+      return;
+    }
+    setNotice("");
     const items = readBasket();
     const line = items.find(i => i.productId === product.id);
     if (line) line.quantity = Math.min(line.quantity + 1, product.stock, 100);
@@ -90,7 +104,7 @@ function Featured({ openCart }) {
   if (error) return <p role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></p>;
   if (!products) return <p>Loading rice varieties…</p>;
   if (!products.length) return <p>There are no packs available today.</p>;
-  return <ProductLoop products={products} basket={basket} onAdd={add} />;
+  return <>{notice && <p role="alert">{notice}</p>}<ProductLoop products={products} basket={basket} onAdd={add} /></>;
 }
 
 function ProductLoop({ products, ...props }) {
@@ -155,7 +169,16 @@ export function mountShopping(root) {
     });
   }
   const slot = root.querySelector("#featured-store");
-  const trigger = root.querySelector(".grain-cart");
+  async function requireCustomer(opener) {
+    const response = await fetch("/api/account", {cache:"no-store", credentials:"same-origin"});
+    if (!response.ok) throw new Error("Unable to verify your sign-in.");
+    const account = await response.json();
+    if (!account) {
+      window.dispatchEvent(new CustomEvent("uzhavan:login-required", {detail:{opener}}));
+      return false;
+    }
+    return true;
+  }
   async function openCart(items) {
     if (document.querySelector(".basket-window")) return;
     const dialog = document.createElement("dialog");
@@ -186,14 +209,8 @@ export function mountShopping(root) {
       if (message) message.textContent = "Unable to open the basket. Please close and try again.";
     }
   }
-  trigger.addEventListener("click", event => {
-    event.preventDefault();
-    openCart(readBasket());
-  });
-  if (slot) createRoot(slot).render(<Featured openCart={openCart} />);
-  const count = root.querySelector(".grain-count");
-  const sync = () => { count.textContent = readBasket().reduce((n,i)=>n+i.quantity,0); };
-  sync();
+  if (slot) createRoot(slot).render(<Featured openCart={openCart} requireCustomer={requireCustomer} />);
+  const sync = () => window.dispatchEvent(new Event("basketchange"));
   window.addEventListener("pageshow", sync);
   window.addEventListener("storage", sync);
 }

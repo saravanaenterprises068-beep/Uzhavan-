@@ -3,6 +3,7 @@ import {promisify} from "node:util";
 import express from "express";
 import {readFile, writeFile, mkdir} from "node:fs/promises";
 import {join} from "node:path";
+import {issueCode, verifyCode} from "./otp.js";
 import {message} from "./commerce.js";
 
 const derive = promisify(scrypt);
@@ -48,20 +49,27 @@ export function customerRoutes(getStore, update, admin, directory) {
   for (const action of ["signup","login"]) router.post("/api/account/"+action,authLimit,express.json(),async(req,res)=>{
     const email=String(req.body?.email || "").trim().toLowerCase();
     const password=req.body?.password;
-    check(email.length<=160 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),"Enter a valid email.");
+    check(email.length<=160 && /^[a-z0-9._%+\-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(email),"Enter a valid email.");
     check(typeof password==="string" && password.length>=8 && password.length<=128,"Use 8–128 characters for the password.");
     let user=getStore().users?.find(u=>u.email===email);
     const salt=user?.salt || randomBytes(16).toString("hex");
     const hash=await derive(password,salt,64);
-    const sessionId=randomBytes(32).toString("hex");
+
     if(action==="login") {
       check(user && timingSafeEqual(hash,Buffer.from(user.hash,"hex")),"Incorrect email or password.",401);
     } else {
+      check(!user,"This email is already registered. Please log in.",409);
       const name=String(req.body.name || "").trim();
       const phone=String(req.body.phone || "").trim();
       check(name && name.length<=100 && /^[6-9]\d{9}$/.test(phone),"Enter your name and ten-digit mobile number.");
       user={id:randomUUID(),name,email,phone,salt,hash:hash.toString("hex")};
     }
+    res.status(202).json(await issueCode(user,action));
+  });
+  router.post("/api/account/verify",authLimit,express.json(),async(req,res)=>{
+    const {user,action}=verifyCode(req.body?.challengeId,req.body?.code);
+    const email=user.email;
+    const sessionId=randomBytes(32).toString("hex");
     await update(next=>{
       next.users ??= [];
       next.sessions ??= {};
