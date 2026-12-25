@@ -13,8 +13,11 @@ try {
   if (!products.length || products.some(p => !p.name || !p.weight || !(p.price > 0))) {
     throw Error("Check the public product list before exporting.");
   }
+  const counters = await getFirestore().collection("shops/uzhavan/hubs").where("active","==",true)
+    .select("name","address","city","state","pin","phone","lat","lng","freight","servicePins").get();
+  const hubs = counters.docs.map(doc => ({id:doc.id, ...doc.data()}));
   const date = new Date().toLocaleDateString("en-IN", {timeZone:"Asia/Kolkata",year:"numeric",month:"long",day:"numeric"});
-  await writeFile(new URL("../frontend/src/catalogue.json", import.meta.url), JSON.stringify({date,products}, null, 2)+"\n");
+  await writeFile(new URL("../frontend/src/catalogue.json", import.meta.url), JSON.stringify({date,products,hubs}, null, 2)+"\n");
 } finally {
   await cloud.close();
 }

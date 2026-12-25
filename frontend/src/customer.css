@@ -66,3 +66,8 @@
 .otp-actions { display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; }
 .otp-actions button { width:auto; margin:0; padding:8px 0; background:none; border:none; color:#843922; font-weight:600; }
 .otp-actions button:disabled { opacity:.65; cursor:default; }
+
+.checkout-identity { margin:20px 0; padding:18px 22px; background:#fffaf1; border:1px solid #e7d5bd; border-radius:14px; color:#573726; }
+.checkout-identity strong { font-size:19px; color:#863a28; }
+.checkout-identity p { margin:6px 0 0; line-height:1.5; }
+.checkout-identity a { color:#823521; font-weight:600; text-underline-offset:3px; }

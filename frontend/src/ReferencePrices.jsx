@@ -2,7 +2,7 @@ import catalogue from "./catalogue.json";
 
 export const listedProducts = catalogue.products;
 
-export const offlineStore = {products:listedProducts, gifts:[], hubs:[], offline:true, paymentMode:"unavailable"};
+export const offlineStore = {products:listedProducts, gifts:[], hubs:catalogue.hubs, offline:true, paymentMode:"unavailable"};
 
 export function basketEnquiry(lines) {
   const packs = lines.map(({product,quantity}) => quantity + " x " + product.name + " (" + product.weight + ")");

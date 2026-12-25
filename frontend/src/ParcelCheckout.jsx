@@ -1,3 +1,4 @@
+import {basketEnquiry} from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import { useEffect, useRef, useState } from "react";
 
@@ -52,7 +53,7 @@ export function Tracking({token}) {
   </div>;
 }
 
-export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal, gift, api, back, complete, busy, setBusy}) {
+export function ParcelCheckout({offline = false, hubs = [], paymentMode, profile, lines, subtotal, gift, api, back, complete, busy, setBusy}) {
   const [days,setDays] = useState("");
   const [reminderConsent,setReminderConsent] = useState(false);
   const [step, setStep] = useState(1);
@@ -110,9 +111,10 @@ export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal
     if (!hub) return setError("Select a pickup counter first.");
     if (!customer.name.trim()) return setError("Enter the receiver’s full name.");
     if (step === 1) return changeStep(2);
+    if (offline || !["razorpay","demo"].includes(paymentMode)) return;
     setBusy(true); setError("");
     try {
-      const payload = {customer, days:Number(days), reminderConsent, accountCheckout:Boolean(profile), hubId, freight:hub.freight, subtotal,
+      const payload = {customer, days:Number(days), reminderConsent, accountCheckout:Boolean(profile), accountEmail:profile?.email, hubId, freight:hub.freight, subtotal,
         items:lines.map(({productId,quantity})=>({productId,quantity}))};
       const order = paymentMode === "razorpay" ? await pay(api,payload)
         : await api("/api/orders",{method:"POST",body:JSON.stringify(payload)});
@@ -126,7 +128,8 @@ export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal
   }
   return <form className="parcel" ref={form} onSubmit={submit}>
     <div className="parcel-steps"><strong aria-current={step===1?"step":undefined}>1 · Parcel counter &amp; receiver</strong><strong aria-current={step===2?"step":undefined}>2 · Payment &amp; confirmation</strong></div>
-    {step===1 && paymentMode==="unavailable" && <p role="status">Online payments are currently unavailable. You can review pickup costs or <a href="/contact-us/">contact us</a> for help.</p>}
+    {offline && <p role="status">Online payment is unavailable. You can preview pickup costs and review your basket. Receiver details stay on this page and no order will be placed.</p>}
+    {!offline && step===1 && paymentMode==="unavailable" && <p role="status">Online payments are currently unavailable. You can review pickup costs or <a href="/contact-us/">contact us</a> for help.</p>}
     <div className="parcel-layout"><div>
       {step===1 ? <>
         <div className="parcel-intro"><strong>MSS Parcel Service</strong><span>Counter pickup only</span></div>
@@ -155,25 +158,28 @@ export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal
           {field("alternate","Alternate phone (optional)",{type:"tel",pattern:"[6-9][0-9]{9}",maxLength:10})}
           {field("email","Email (optional)",{type:"email",autoComplete:"email",maxLength:160})}
         </div>
+        {!offline && <>
         <h3>Your rice supply</h3>
         <label>How many days will this rice last?<input required type="number" min="1" max="730" placeholder="For example, 30" value={days} onChange={e=>setDays(e.target.value)}/></label>
         <label className="wa-opt"><input type="checkbox" checked={reminderConsent} onChange={e=>setReminderConsent(e.target.checked)}/>Remind me on WhatsApp when this supply runs out, counting from the order date.</label>
         <label className="wa-opt"><input type="checkbox" checked={customer.whatsapp} onChange={e=>setCustomer({...customer,whatsapp:e.target.checked})}/>Send my order confirmation and MSS tracking details on WhatsApp from Uzhavan (+91 99524 99582).</label>
+        </>}
       </> : <>
         <h3>Pickup &amp; receiver</h3>
         <p><strong>{customer.name}</strong> · {customer.phone}<br/>{customer.alternate} {customer.email}</p>
         <p>MSS · {hub.name}<br/>{hub.address}, {hub.city}, {hub.state} {hub.pin}<br/>Counter phone · {hub.phone}</p>
-        <p>Rice supply · {days} days{reminderConsent && " · WhatsApp reminder requested"}</p>
+        {!offline && <p>Rice supply · {days} days{reminderConsent && " · WhatsApp reminder requested"}</p>}
         <h3>Payment method</h3>
         {paymentMode==="razorpay" ? <p><strong>Razorpay</strong><br/>Pay securely by UPI, card, netbanking or wallet.</p> :
          <p>{paymentMode==="demo" ? "Preview order only. No money will be collected or WhatsApp message sent." : "Online payments are currently unavailable."}</p>}
-        <p>Your farmer-welfare certificate will be issued to <strong>{customer.name}</strong>.</p>
+        {offline ? <p><a href={basketEnquiry(lines)} target="_blank" rel="noreferrer">Ask about these packs on WhatsApp</a></p> :
+          <p>Your farmer-welfare certificate will be issued to <strong>{customer.name}</strong>.</p>}
       </>}
     </div><aside><h3>Order summary</h3>
       {lines.map(l=><div key={l.productId}><span>{l.product.name}<small>{l.product.weight} × {l.quantity}</small></span><strong>{money(l.product.price*l.quantity)}</strong></div>)}
       {gift && <div>{gift.name}<b>Free</b></div>}
       <div>Subtotal<strong>{money(subtotal)}</strong></div>
-      <div className="parcel-total">Total now<strong>{money(subtotal)}</strong></div>
+      <div className="parcel-total">{offline?"Estimated rice total":"Total now"}<strong>{money(subtotal)}</strong></div>
       <p><strong>Pay at pickup</strong><br/>{hub ? money(hub.freight)+" × "+count+(count===1?" bag = ":" bags = ")+money(hub.freight*count) : "Select a counter for freight."}</p>
       {hub && <div>Including pickup freight<strong>{money(subtotal+hub.freight*count)}</strong></div>}
       {hub && <p>MSS · {hub.name}<br/>{hub.city} {hub.pin}</p>}
@@ -181,8 +187,8 @@ export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal
     </aside></div>
     {error && <p role="alert" className="form-error">{error}</p>}
     <SellerDetails />
-    {step===2 && <label className="wa-opt policy-consent"><input type="checkbox" required/><span>I agree to the <a href="/terms-and-conditions/" target="_blank" rel="noreferrer">terms and conditions</a> and have read the <a href="/privacy-policy/" target="_blank" rel="noreferrer">privacy</a>, <a href="/shipping-and-delivery/" target="_blank" rel="noreferrer">shipping</a> and <a href="/cancellation-and-refund-policy/" target="_blank" rel="noreferrer">cancellation and refund</a> policies.</span></label>}
+    {!offline && step===2 && <label className="wa-opt policy-consent"><input type="checkbox" required/><span>I agree to the <a href="/terms-and-conditions/" target="_blank" rel="noreferrer">terms and conditions</a> and have read the <a href="/privacy-policy/" target="_blank" rel="noreferrer">privacy</a>, <a href="/shipping-and-delivery/" target="_blank" rel="noreferrer">shipping</a> and <a href="/cancellation-and-refund-policy/" target="_blank" rel="noreferrer">cancellation and refund</a> policies.</span></label>}
     <div className="dialog-actions"><button className="button button-quiet" type="button" disabled={busy} onClick={()=>step===2?changeStep(1):back()}>{step===2?"Change pickup or receiver":"Back"}</button>
-    <button className="button button-primary" disabled={busy || !hubs.length || (step===2 && !["demo","razorpay"].includes(paymentMode))}>{busy?"Confirming…":step===1?"Continue to payment":paymentMode==="demo"?"Place demo order":paymentMode!=="razorpay"?"Payments unavailable":"Pay "+money(subtotal)+" with Razorpay"}</button></div>
+    <button className="button button-primary" disabled={busy || !hubs.length || (step===2 && !["demo","razorpay"].includes(paymentMode))}>{busy?"Confirming…":step===1?(offline?"Review order":"Continue to payment"):paymentMode==="demo"?"Place demo order":paymentMode!=="razorpay"?"Payments unavailable":"Pay "+money(subtotal)+" with Razorpay"}</button></div>
   </form>;
 }

@@ -1,5 +1,5 @@
 {
-  "date": "25 December 2026",
+  "date": "26 December 2026",
   "products": [
     {
       "id": "ponni-raw",
@@ -32,6 +32,99 @@
       "name": "Sona Masuri",
       "weight": "10 kg",
       "description": "Light, tender grains that sit beautifully beside a weekday meal."
+    }
+  ],
+  "hubs": [
+    {
+      "id": "mss-600017",
+      "address": "61/24, Burkit Road",
+      "pin": "600017",
+      "lng": 80.233431,
+      "city": "Chennai",
+      "phone": "9488575099",
+      "freight": 109,
+      "name": "T. Nagar",
+      "state": "Tamil Nadu",
+      "lat": 13.034533,
+      "servicePins": ""
+    },
+    {
+      "id": "mss-600020",
+      "address": "216, 2nd Avenue, Indira Nagar, near water tank",
+      "pin": "600020",
+      "lng": 80.250803,
+      "city": "Chennai",
+      "phone": "6380754827",
+      "freight": 109,
+      "name": "Adyar",
+      "state": "Tamil Nadu",
+      "lat": 12.994467,
+      "servicePins": ""
+    },
+    {
+      "id": "mss-600032",
+      "address": "C15, Industrial Estate",
+      "pin": "600032",
+      "lng": 80.207544,
+      "city": "Chennai",
+      "phone": "9345913503",
+      "freight": 109,
+      "name": "Guindy",
+      "state": "Tamil Nadu",
+      "lat": 13.010294,
+      "servicePins": ""
+    },
+    {
+      "id": "mss-600042",
+      "address": "37C, 14th Street, Vikas Plaza, Spic Nagar, Sarathy Nagar",
+      "pin": "600042",
+      "lng": 80.220488,
+      "city": "Chennai",
+      "phone": "9361850042",
+      "freight": 109,
+      "name": "Velachery",
+      "state": "Tamil Nadu",
+      "lat": 12.974382,
+      "servicePins": ""
+    },
+    {
+      "id": "mss-600045",
+      "address": "446/6, GST Road, opposite LKS Jewellery",
+      "pin": "600045",
+      "lng": 80.12343,
+      "city": "Chennai",
+      "phone": "9345960325",
+      "freight": 109,
+      "name": "Tambaram",
+      "state": "Tamil Nadu",
+      "lat": 12.931982,
+      "servicePins": ""
+    },
+    {
+      "id": "mss-600054",
+      "address": "1120, TNEB 60th Feet Road, opposite Bank of India",
+      "pin": "600054",
+      "lng": 80.100119,
+      "city": "Chennai",
+      "phone": "7806802137",
+      "freight": 109,
+      "name": "Avadi",
+      "state": "Tamil Nadu",
+      "lat": 13.10639,
+      "servicePins": ""
+    },
+    {
+      "id": "mss-600058",
+      "address": "18/3, Menambedu Road, Industrial Estate, near bus stand",
+      "pin": "600058",
+      "lng": 80.170706,
+      "city": "Chennai",
+      "phone": "6381293978",
+      "freight": 109,
+      "name": "Ambattur",
+      "state": "Tamil Nadu",
+      "lat": 13.102579,
+      "servicePins": ""
     }
   ]
 }

@@ -90,6 +90,8 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   assert.ok(verifiedLogin.headers.get("set-cookie"));
   const orders = cookie => http(url+"/api/account/orders",{headers:{cookie}});
   assert.equal((await orders("")).status,401);
+  assert.equal((await post("payment/start",{...data,accountCheckout:false},{cookie:buyer})).status,409);
+  assert.equal((await post("payment/start",{...data,accountCheckout:true,accountEmail:"another@example.test"},{cookie:buyer})).status,409);
   data.accountCheckout=true;
   assert.equal((await post("payment/start",data)).status,401);
   assert.equal((await post("payment/start",data,{cookie:buyer})).status,200);

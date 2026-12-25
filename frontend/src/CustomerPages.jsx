@@ -1,7 +1,7 @@
-import {offlineStore, basketEnquiry} from "./ReferencePrices";
+import {offlineStore} from "./ReferencePrices";
 import care from "./customer-care.html?raw";
 import {useEffect, useState} from "react";
-import {api, money, CertificateDialog} from "./App";
+import {api, CertificateDialog} from "./App";
 import {readBasket, basketKey} from "./RiceShop";
 import {ParcelCheckout, Tracking} from "./ParcelCheckout";
 import "./customer.css";
@@ -121,20 +121,7 @@ function Checkout({user}) {
   if(!lines.length || lines.some(l=>!l.product || l.quantity>l.product.stock)) return <main className="member-main">
     <h1>{lines.length?"Your basket needs an update":"Your basket is empty"}</h1><a href="/shop?cart">Return to shop →</a></main>;
   const subtotal=lines.reduce((sum,l)=>sum+l.product.price*l.quantity,0);
-  if (store.offline) return <main className="member-main full-checkout">
-    <h1>Review your order</h1>
-    <section className="order-seller">
-      {lines.map(({product,quantity})=><div key={product.id} style={{width:"100%"}}>
-        <strong>{product.name}</strong> &middot; {product.weight} &times; {quantity} &middot; {money(product.price*quantity)}
-      </div>)}
-      <strong>Estimated total {money(subtotal)}</strong>
-    </section>
-    <p>Online payment is temporarily unavailable. No order has been placed. Confirm the price, stock and MSS pickup charges with the shop before ordering.</p>
-    <div className="dialog-actions">
-      <button className="button button-quiet" onClick={back}>{direct?"Back to product":"Edit cart"}</button>
-      <a className="button button-primary" target="_blank" rel="noopener noreferrer" href={basketEnquiry(lines)}>Enquire on WhatsApp</a>
-    </div>
-  </main>;
+  const next = "?next="+encodeURIComponent(location.pathname+location.search);
   const gift=store.gifts.filter(g=>g.active && subtotal>=g.minimumSpend).sort((a,b)=>b.minimumSpend-a.minimumSpend)[0];
   function complete(result){
     if(!direct) {
@@ -145,7 +132,16 @@ function Checkout({user}) {
   }
   return <main className="member-main full-checkout">
     <p className="mini-kicker">UZHAVAN · MSS PARCEL SERVICE</p><h1>Checkout</h1>
-    {!user && <p><a href={"/login?next="+encodeURIComponent(location.pathname+location.search)}>Log in</a> to save this order or continue as a guest.</p>}
+    <section className="checkout-identity" aria-label="Checkout account">
+      {user ? <>
+        <strong>Signed in as {user.name}</strong>
+        <p>After payment, find your receipt and parcel tracking in <a href="/profile">My orders</a>.</p>
+      </> : <>
+        <strong>Guest checkout</strong>
+        <p>No account required. Enter your pickup and receiver details below.</p>
+        {!store.offline && <p><a href={"/login"+next}>Log in</a> or <a href={"/signup"+next}>create an account</a> before payment to save this order and track it in My orders.</p>}
+      </>}
+    </section>
     <ParcelCheckout {...store} profile={user} lines={lines} gift={gift} subtotal={subtotal} api={api} back={back} complete={complete} busy={busy} setBusy={setBusy}/>
   </main>;
 }
@@ -157,7 +153,10 @@ export default function CustomerPages({path}) {
     document.title=({"/checkout":"Checkout","/login":"Log in","/signup":"Sign up","/profile":"My orders"})[path]+" | Uzhavan";
     function load(){api("/api/account").then(u=>{
       if(!u && path==="/profile") return location.replace("/login");
-      if(u && ["/login","/signup"].includes(path)) return location.replace("/profile");
+      if(u && ["/login","/signup"].includes(path)) {
+        const next = new URLSearchParams(location.search).get("next");
+        return location.replace(/^\/checkout(\?product=[\w%-]+)?$/.test(next) ? next : "/profile");
+      }
       setUser(u);
     }).catch(e=>path==="/checkout" ? setUser(null) : setError(e.message))}
     load();

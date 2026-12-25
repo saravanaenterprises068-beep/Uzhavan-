@@ -301,7 +301,11 @@ app.get("/api/tracking/:token", (req, res) => {
 function quote(next, req) {
   const body=req.body;
   const days= requireWholeNumber(body?.days,"Supply duration",{minimum:1, maximum:730});
-  const userId=account(next,req)?.id;
+  const buyer=account(next,req);
+  const userId=buyer?.id;
+  if ((body.accountCheckout === false && buyer) || (buyer && body.accountEmail && buyer.email !== body.accountEmail)) {
+    throw new HttpError(409,"Your signed-in account changed. Refresh checkout before paying.");
+  }
   if (body.accountCheckout && !userId) throw new HttpError(401,"Your session expired. Please log in again.");
   const {customer, hub} = parcelDetails(next, body);
   if (!Array.isArray(body?.items) || body.items.length === 0 || body.items.length > 30) {
