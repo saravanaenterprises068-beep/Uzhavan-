@@ -5,24 +5,6 @@
 export function mountTheme() {
 	'use strict';
 
-	const field = document.querySelector('.field-corners');
-	if (field) {
-		const arm = field.querySelector('.field-arm');
-		let lastScroll = window.scrollY;
-		window.addEventListener('scroll', () => {
-			if (Math.abs(window.scrollY - lastScroll) < 24) return;
-			lastScroll = window.scrollY;
-			// Advance the idle part of the loop only after both grain heads settle.
-			const lift = arm.getAnimations().find(animation => animation.animationName === 'liftSheaf');
-			const progress = lift?.effect.getComputedTiming().progress;
-			if (progress == null || progress < 0.8) return;
-			const advance = (1 - progress) * lift.effect.getTiming().duration;
-			for (const animation of field.getAnimations({ subtree: true })) {
-				if (animation.effect.getTiming().iterations === Infinity) animation.currentTime += advance;
-			}
-		}, { passive: true });
-	}
-
 	/* ── Sticky Header ── */
 	const header = document.getElementById('masthead');
 	if (header) {

@@ -14,36 +14,52 @@
       /* Paint before the route bundle and its styles arrive. */
       html { background:#fcf7ef }
       #rice-wait {
-        position:fixed; inset:0; z-index:999999; pointer-events:none;
-        display:grid; place-content:center; justify-items:center; gap:18px;
-        color:#883923; background:radial-gradient(ellipse at center,#fffdf7,#f6ebdb);
-        font:600 30px/1 Georgia,serif;
-        transition:opacity .24s ease-out, visibility .24s;
+        position:fixed; inset:0; z-index:2147483647; overflow:hidden;
+        display:grid; place-content:center; justify-items:center;
+        background:radial-gradient(ellipse at 50% 43%,#fffdf5 10%,#f8eddb 95%);
+        color:#863923; transition:opacity .24s ease,visibility .24s;
+        --cycle:1.12s;
       }
-      #root:not(:empty) + #rice-wait { opacity:0; visibility:hidden }
-      #rice-wait svg {
-        position:absolute; right:0; bottom:0; width:clamp(125px,15vw,235px);
-        height:auto; overflow:visible; transform:translateY(3%) scaleX(-1);
+      #rice-wait.arrived { opacity:0; visibility:hidden; pointer-events:none }
+      #rice-wait svg { width:min(82vw,46vh,350px); height:auto; overflow:visible; display:block }
+      #rice-wait strong { font:bold clamp(34px,5vw,48px)/1.15 Georgia,serif; letter-spacing:-.055em; margin-top:10px }
+      #rice-wait small { font:600 10px/1.5 Arial,sans-serif; letter-spacing:.24em; color:#805741; margin-top:6px }
+      #rice-wait .loader-arm { transform-origin:374px 335px }
+      #rice-wait .loader-figure { transform-origin:275px 450px; translate:0 10px }
+      #rice-wait .loader-sun { transform-origin:275px 355px }
+      #rice-wait .loader-grains ellipse {
+        fill:#ffdb7a; stroke:#95531d; stroke-width:1.7; opacity:0;
+        transform-box:fill-box; transform-origin:center;
       }
-      #rice-wait .loader-arm { transform-origin:374px 335px; }
-      #rice-wait ellipse { fill:#ffda78; stroke:#a9641d; stroke-width:2; opacity:0; transform-box:fill-box; transform-origin:center; }
       @media (prefers-reduced-motion:no-preference) {
-        #rice-wait .loader-arm { animation:loader-lift 1.55s ease-in-out infinite; }
-        #rice-wait ellipse { animation:loader-sow 1.55s ease-in var(--delay) infinite; }
+        #rice-wait.playing .loader-sun { animation:dawn .65s ease-out both }
+        #rice-wait.playing .loader-figure { animation:farmer-lean var(--cycle) ease-in-out infinite }
+        #rice-wait.playing .loader-arm { animation:loader-lift var(--cycle) ease-in-out infinite }
+        #rice-wait.playing .loader-grains ellipse { animation:loader-sow var(--cycle) var(--delay) infinite }
+        #rice-wait.playing .loader-track { animation:trace-field var(--cycle) ease-in-out infinite }
+        #rice-wait.playing .loader-birds { animation:glide 2.5s ease-in-out infinite alternate }
       }
-      #root:not(:empty) + #rice-wait :is(.loader-arm, ellipse) { animation-play-state:paused; }
+      @keyframes dawn { from { transform:translateY(64px) scale(.84); opacity:.25 } }
+      @keyframes glide { to { transform:translate(28px,-13px) } }
+      @keyframes farmer-lean {
+        0%,100% { transform:rotate(0) }
+        24% { transform:rotate(-2deg) translateY(-6px) }
+        54% { transform:rotate(1.7deg) translateY(2px) }
+      }
       @keyframes loader-lift {
-        0%, 78%, 100% { transform:rotate(0); }
-        22% { transform:rotate(-21deg); }
-        34% { transform:rotate(-14deg); }
-        44% { transform:rotate(-17deg); }
-        68% { transform:rotate(1deg); }
+        0%, 90%, 100% { transform:rotate(0) }
+        22% { transform:rotate(-23deg) }
+        37% { transform:rotate(-12deg) }
+        48% { transform:rotate(-17deg) }
+        76% { transform:rotate(2deg) }
       }
       @keyframes loader-sow {
-        0%, 100% { opacity:0; }
-        6%, 37% { opacity:1; }
-        48%, 100% { transform:translate(var(--drift),280px) rotate(240deg); opacity:0; }
+        0% { opacity:0; animation-timing-function:ease-out }
+        12% { opacity:1; transform:translate(var(--arc),-37px) rotate(70deg); animation-timing-function:ease-in }
+        52% { opacity:1; transform:translate(var(--drift),238px) rotate(286deg) }
+        61%,100% { opacity:0; transform:translate(var(--drift),222px) rotate(330deg) }
       }
+      @keyframes trace-field { from { stroke-dashoffset:100 } to { stroke-dashoffset:-100 } }
       @view-transition { navigation:auto }
       ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.24s }
       @media (prefers-reduced-motion:reduce) {
@@ -53,25 +69,90 @@
     </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root" inert></div>
     <div id="rice-wait" role="status" aria-label="Loading Uzhavan">
-      <svg aria-hidden="true" viewBox="0 0 550 450" focusable="false">
+      <svg aria-hidden="true" viewBox="-55 -20 660 505" focusable="false">
         <defs>
+          <linearGradient id="loader-sky" x2="0" y2="1">
+            <stop stop-color="#f8cd84"/><stop offset="1" stop-color="#fff3d9"/>
+          </linearGradient>
           <clipPath id="loader-harvest-arm">
             <path d="M346 202 Q373 216 389 250 L385 281 Q389 300 395 309 Q359 312 359 345 Q360 360 384 368 L350 450 H550 V85 H390 L370 128 L393 178 L350 142 L379 207 Z"/>
           </clipPath>
         </defs>
+        <g class="loader-sun">
+          <circle cx="275" cy="250" r="221" fill="url(#loader-sky)"/>
+          <circle cx="275" cy="250" r="237" fill="none" stroke="#cc8f41" stroke-width="1.5" stroke-dasharray="2 8"/>
+        </g>
+        <g class="loader-birds" fill="none" stroke="#91512e" stroke-width="4" stroke-linecap="round">
+          <path d="M12 48q16-4 25 9 6-15 24-17M71 24q10-3 16 5 5-10 15-10"/>
+        </g>
+        <g class="loader-figure">
         <image href="/field-body.webp" width="550" height="450"/>
         <g class="loader-arm">
           <image href="/field-farmer.webp" width="550" height="450" clip-path="url(#loader-harvest-arm)"/>
         </g>
-        <ellipse cx="426" cy="169" rx="5" ry="12" style="--delay:-.10s;--drift:118px"/>
-        <ellipse cx="445" cy="182" rx="5" ry="12" style="--delay:.07s;--drift:85px"/>
-        <ellipse cx="465" cy="158" rx="5" ry="12" style="--delay:.18s;--drift:165px"/>
-        <ellipse cx="437" cy="154" rx="5" ry="12" style="--delay:.31s;--drift:62px"/>
+        </g>
+        <g class="loader-grains"></g>
+        <path d="M-16 450Q275 429 566 450Q275 465-16 450" fill="#d7ad6a"/>
+        <path class="loader-track" d="M-16 450Q275 428 566 450" pathLength="100" stroke-dasharray="35 165" stroke-linecap="round" stroke-width="6" stroke="#91462d" fill="none"/>
       </svg>
-      Uzhavan
+      <strong>Uzhavan</strong>
+      <small>BY SARAVANA RICE</small>
     </div>
+    <script>
+      (() => {
+        const loader = document.getElementById("rice-wait");
+        const root = document.getElementById("root");
+        const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        let first = true;
+        try {
+          first = !sessionStorage.getItem("uzhavan.intro");
+          sessionStorage.setItem("uzhavan.intro", "seen");
+        } catch { first = !document.referrer; }
+        const grains = loader.querySelector(".loader-grains");
+        for (let i = 0; i < 13; i++) {
+          const grain = document.createElementNS("http://www.w3.org/2000/svg","ellipse");
+          grain.setAttribute("cx", 389 + (i * 13 % 72));
+          grain.setAttribute("cy", 137 + (i * 17 % 54));
+          grain.setAttribute("rx", 5);
+          grain.setAttribute("ry", 11);
+          grain.style.setProperty("--delay", (125 + i * 19) + "ms");
+          const drift = 68 + i * 7;
+          grain.style.setProperty("--arc", drift * .42 + "px");
+          grain.style.setProperty("--drift", drift + "px");
+          grains.append(grain);
+        }
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const pageReady = new Promise(resolve => {
+          const observer = new MutationObserver(() => {
+            if (!root.childElementCount) return;
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(root, {childList:true});
+        });
+        const images = Array.from(loader.querySelectorAll("image"), node => {
+          const img = new Image();
+          img.src = node.getAttribute("href");
+          return img.decode();
+        });
+        async function intro() {
+          if (reduced) return;
+          await Promise.race([Promise.allSettled(images), wait(1200)]);
+          loader.classList.add("playing");
+          await wait(first ? 1450 : 740);
+        }
+        Promise.all([pageReady, intro()]).then(() => {
+          root.inert = false;
+          loader.classList.add("arrived");
+          setTimeout(() => {
+            loader.remove();
+            window.dispatchEvent(new Event("uzhavan:page-ready"));
+          }, reduced ? 0 : 260);
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
