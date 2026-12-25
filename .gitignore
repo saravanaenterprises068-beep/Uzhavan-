@@ -1,5 +1,7 @@
 node_modules/
 frontend/dist/
+.agents/
+.claude/
 frontend/.env.local
 backend/data/store.json
 backend/.env
