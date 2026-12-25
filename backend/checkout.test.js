@@ -1,15 +1,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {mkdtemp, rm} from "node:fs/promises";
-import {tmpdir} from "node:os";
-import {join} from "node:path";
-import {createHmac} from "node:crypto";
+import {createHmac, randomUUID} from "node:crypto";
 import {once} from "node:events";
 
-test("MSS checkout validates, charges only rice, and fulfils captured payments once", async t => {
-  const dir = await mkdtemp(join(tmpdir(), "uzhavan-test-"));
+test("MSS checkout validates, charges only rice, and fulfils captured payments once", {skip:!process.env.FIRESTORE_EMULATOR_HOST}, async t => {
+  assert.match(process.env.FIRESTORE_EMULATOR_HOST,/^(127\.0\.0\.1|localhost):\d+$/);
   Object.assign(process.env, {
-    PORT:"0", STORE_DATA_DIR:dir, ADMIN_ACCESS_CODE:"test-only", NODE_ENV:"production",
+    EMULATOR_SHOP:randomUUID(), PORT:"0", ADMIN_ACCESS_CODE:"test-only", NODE_ENV:"production",
     RAZORPAY_KEY_ID:"mock", RAZORPAY_KEY_SECRET:"mocksecret", RAZORPAY_WEBHOOK_SECRET:"hook",
     WHATSAPP_TRACKING_TEMPLATE:"tracking", WHATSAPP_REMINDER_TEMPLATE:"reminder", WHATSAPP_TOKEN:"mock", WHATSAPP_PHONE_ID:"123", WHATSAPP_TEMPLATE:"confirmation", WHATSAPP_GRAPH_VERSION:"vTest"
   });
@@ -20,7 +17,6 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   t.after(async () => {
     globalThis.fetch = http;
     server.close();
-    await rm(dir,{recursive:true,force:true});
   });
   let amount;
   let sender = "+91 99524 99582";

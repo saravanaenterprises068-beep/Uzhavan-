@@ -1,8 +1,6 @@
 import {randomBytes, randomUUID, scrypt, timingSafeEqual, createHash} from "node:crypto";
 import {promisify} from "node:util";
 import express from "express";
-import {readFile, writeFile, mkdir} from "node:fs/promises";
-import {join} from "node:path";
 import {issueCode, verifyCode} from "./otp.js";
 import {message} from "./commerce.js";
 
@@ -32,7 +30,7 @@ export function account(store, req) {
 }
 const profile = u => u && ({name:u.name,email:u.email,phone:u.phone});
 
-export function customerRoutes(getStore, update, admin, directory) {
+export function customerRoutes(getStore, update, admin, cloud) {
   const router = express.Router();
   const authLimit = limit(30);
   router.use((req,res,next)=>{
@@ -88,7 +86,6 @@ export function customerRoutes(getStore, update, admin, directory) {
     res.clearCookie("uz_session",cookie).sendStatus(204);
   });
 
-  const logos=join(directory,"logos");
   router.post("/api/enquiries",limit(12),express.json({limit:"3mb"}),async(req,res)=>{
     const {kind,fields,logo,consent}=req.body || {};
     check(["products","export","label"].includes(kind) && fields,"Choose a request type.");
@@ -113,8 +110,7 @@ export function customerRoutes(getStore, update, admin, directory) {
       const valid={png:signature.startsWith("89504e470d0a1a0a"),jpeg:signature.startsWith("ffd8ff"),webp:signature.startsWith("52494646")&&signature.endsWith("57454250")};
       check(valid[match[1]] && bytes.length<=2097152,"Upload a valid logo up to 2 MB.");
       item.logo=match[1];
-      await mkdir(logos,{recursive:true});
-      await writeFile(join(logos,id),bytes,{flag:"wx"});
+      await cloud.writeLogo(id,bytes);
     }
     await update(next=>{(next.enquiries ??= []).unshift(item)});
     res.status(201).json({id});
@@ -129,7 +125,7 @@ export function customerRoutes(getStore, update, admin, directory) {
   router.get("/api/admin/enquiries/:id/logo",admin,async(req,res)=>{
     const item=getStore().enquiries?.find(q=>q.id===req.params.id);
     check(item?.logo,"Logo not found.",404);
-    res.set("X-Content-Type-Options","nosniff").type("image/"+item.logo).send(await readFile(join(logos,item.id)));
+    res.set("X-Content-Type-Options","nosniff").type("image/"+item.logo).send(await cloud.readLogo(item.id));
   });
   router.put("/api/admin/enquiries/:id",admin,express.json(),async(req,res)=>{
     const {reply,status}=req.body;

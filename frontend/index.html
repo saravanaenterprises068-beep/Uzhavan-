@@ -8,6 +8,8 @@
     <title>Uzhavan by Saravana Rice</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="preload" as="image" href="/field-body.webp" />
+    <link rel="preload" as="image" href="/field-farmer.webp" />
     <style>
       /* Paint before the route bundle and its styles arrive. */
       html { background:#fcf7ef }
@@ -19,32 +21,54 @@
         transition:opacity .24s ease-out, visibility .24s;
       }
       #root:not(:empty) + #rice-wait { opacity:0; visibility:hidden }
-      #rice-wait svg { width:68px; height:58px; overflow:visible }
-      #rice-wait ellipse { fill:#d79939; animation:rice-pour 1.05s ease-in infinite; transform-origin:center; transform-box:fill-box }
-      #rice-wait ellipse:nth-child(2) { animation-delay:-.34s }
-      #rice-wait ellipse:nth-child(3) { animation-delay:-.7s }
-      @keyframes rice-pour {
-        0% { opacity:0; transform:translate(-6px,-14px) rotate(-55deg) }
-        22%,74% { opacity:1 }
-        100% { opacity:0; transform:translate(4px,21px) rotate(95deg) }
+      #rice-wait svg {
+        position:absolute; right:0; bottom:0; width:clamp(125px,15vw,235px);
+        height:auto; overflow:visible; transform:translateY(3%) scaleX(-1);
+      }
+      #rice-wait .loader-arm { transform-origin:374px 335px; }
+      #rice-wait ellipse { fill:#ffda78; stroke:#a9641d; stroke-width:2; opacity:0; transform-box:fill-box; transform-origin:center; }
+      @media (prefers-reduced-motion:no-preference) {
+        #rice-wait .loader-arm { animation:loader-lift 1.55s ease-in-out infinite; }
+        #rice-wait ellipse { animation:loader-sow 1.55s ease-in var(--delay) infinite; }
+      }
+      #root:not(:empty) + #rice-wait :is(.loader-arm, ellipse) { animation-play-state:paused; }
+      @keyframes loader-lift {
+        0%, 78%, 100% { transform:rotate(0); }
+        22% { transform:rotate(-21deg); }
+        34% { transform:rotate(-14deg); }
+        44% { transform:rotate(-17deg); }
+        68% { transform:rotate(1deg); }
+      }
+      @keyframes loader-sow {
+        0%, 100% { opacity:0; }
+        6%, 37% { opacity:1; }
+        48%, 100% { transform:translate(var(--drift),280px) rotate(240deg); opacity:0; }
       }
       @view-transition { navigation:auto }
       ::view-transition-old(root), ::view-transition-new(root) { animation-duration:.24s }
       @media (prefers-reduced-motion:reduce) {
         #rice-wait { transition:none }
-        #rice-wait ellipse, ::view-transition-old(root), ::view-transition-new(root) { animation:none }
+        ::view-transition-old(root), ::view-transition-new(root) { animation:none }
       }
     </style>
   </head>
   <body>
     <div id="root"></div>
     <div id="rice-wait" role="status" aria-label="Loading Uzhavan">
-      <svg viewBox="0 0 68 58" aria-hidden="true">
-        <ellipse cx="21" cy="12" rx="2.7" ry="7"/>
-        <ellipse cx="34" cy="6" rx="2.7" ry="7"/>
-        <ellipse cx="46" cy="13" rx="2.7" ry="7"/>
-        <path fill="currentColor" d="M5 30h58c-2 14-13 23-29 23S7 44 5 30M23 54h22v3H23z"/>
-        <path stroke="#f2cf90" stroke-width="2" d="M8 36h52"/>
+      <svg aria-hidden="true" viewBox="0 0 550 450" focusable="false">
+        <defs>
+          <clipPath id="loader-harvest-arm">
+            <path d="M346 202 Q373 216 389 250 L385 281 Q389 300 395 309 Q359 312 359 345 Q360 360 384 368 L350 450 H550 V85 H390 L370 128 L393 178 L350 142 L379 207 Z"/>
+          </clipPath>
+        </defs>
+        <image href="/field-body.webp" width="550" height="450"/>
+        <g class="loader-arm">
+          <image href="/field-farmer.webp" width="550" height="450" clip-path="url(#loader-harvest-arm)"/>
+        </g>
+        <ellipse cx="426" cy="169" rx="5" ry="12" style="--delay:-.10s;--drift:118px"/>
+        <ellipse cx="445" cy="182" rx="5" ry="12" style="--delay:.07s;--drift:85px"/>
+        <ellipse cx="465" cy="158" rx="5" ry="12" style="--delay:.18s;--drift:165px"/>
+        <ellipse cx="437" cy="154" rx="5" ry="12" style="--delay:.31s;--drift:62px"/>
       </svg>
       Uzhavan
     </div>

@@ -5,8 +5,7 @@ import { paymentMode, authentic, gateway, sendConfirmation } from "./commerce.js
 import { siteRoutes } from "./site.js";
 import express from "express";
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { openFirestore } from "./firestore.js";
 import { fileURLToPath } from "node:url";
 
 // Local development only. Render supplies its own environment variables.
@@ -17,10 +16,9 @@ if (process.env.NODE_ENV !== "production" && process.loadEnvFile) {
     if (error.code !== "ENOENT") throw error;
   }
 }
+const cloud = await openFirestore(process.env.FIRESTORE_EMULATOR_HOST ? process.env.EMULATOR_SHOP : undefined);
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
-const dataDirectory = process.env.STORE_DATA_DIR || join(dirname(fileURLToPath(import.meta.url)), "data");
-const dataFile = join(dataDirectory, "store.json");
 const adminAccessCode = process.env.ADMIN_ACCESS_CODE ?? "Admin123$1";
 if (process.env.NODE_ENV === "production" && !process.env.ADMIN_ACCESS_CODE) {
   throw new Error("Set ADMIN_ACCESS_CODE before starting the API in production.");
@@ -121,41 +119,6 @@ function requireWholeNumber(value, label, options) {
   return parsed;
 }
 
-async function saveStore(nextStore) {
-  await mkdir(dirname(dataFile), { recursive: true });
-  await writeFile(dataFile, `${JSON.stringify(nextStore, null, 2)}\n`, "utf8");
-}
-
-async function loadStore() {
-  try {
-    const saved = await readFile(dataFile, "utf8");
-    const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed.products) || !Array.isArray(parsed.gifts) || !Array.isArray(parsed.orders)) {
-      throw new Error("The saved store data is missing required collections.");
-    }
-    const normalized = {
-      hubs: initialHubs, pending: [], ...parsed,
-      orders: parsed.orders.map((order) => {
-        if (!order.certificate) return order;
-        const certificate = { ...order.certificate };
-        delete certificate.contribution;
-        delete certificate.contributionPercent;
-        return { ...order, certificate };
-      }),
-    };
-    if (JSON.stringify(parsed) !== JSON.stringify(normalized)) {
-      await saveStore(normalized);
-    }
-    return normalized;
-  } catch (error) {
-    if (error.code !== "ENOENT") {
-      throw error;
-    }
-    await saveStore(initialStore);
-    return structuredClone(initialStore);
-  }
-}
-
 let store;
 let mutationQueue = Promise.resolve();
 
@@ -163,7 +126,7 @@ function updateStore(mutator) {
   const update = mutationQueue.then(async () => {
     const nextStore = structuredClone(store);
     const result = await mutator(nextStore);
-    await saveStore(nextStore);
+    await cloud.save(nextStore);
     store = nextStore;
     return result;
   });
@@ -250,8 +213,8 @@ function giftFromBody(body, existing = {}) {
   };
 }
 
-app.use(customerRoutes(()=>store,updateStore,adminOnly,dataDirectory));
-app.use(siteRoutes(dataDirectory, adminOnly));
+app.use(customerRoutes(()=>store,updateStore,adminOnly,cloud));
+app.use(siteRoutes(adminOnly, cloud));
 app.use(express.json({ limit: "32kb", verify(req, _res, buffer) {
   if (req.path === "/api/razorpay/webhook") req.raw = buffer;
 } }));
@@ -543,10 +506,10 @@ app.use((error, _request, response, _next) => {
   response.status(500).json({ error: "The request could not be completed. Please try again." });
 });
 
-store = await loadStore();
+store = await cloud.load(() => structuredClone(initialStore));
 export const server = app.listen(port, () => {
-  console.log(`Ulavan Rice API listening on http://localhost:${port}`);
+  console.log(`Uzhavan Firestore API listening on http://localhost:${port}`);
 });
 
 const reminderTimer=startReminders(()=>store,updateStore);
-server.on("close",()=>clearInterval(reminderTimer));
+server.on("close",()=>{clearInterval(reminderTimer); cloud.close()});

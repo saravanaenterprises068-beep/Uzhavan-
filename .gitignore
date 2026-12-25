@@ -4,4 +4,10 @@ frontend/.env.local
 backend/data/store.json
 backend/.env
 backend/.env.*
+backend/.secrets/
 !backend/.env.example
+*firebase-adminsdk*.json
+firebase-service-account*.json
+serviceAccountKey*.json
+.firebase/
+firebase-debug*.log

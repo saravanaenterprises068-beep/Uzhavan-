@@ -1,8 +1,4 @@
 import express from "express";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import { join } from "node:path";
-
 function requireText(value, label, limit) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > limit)
     throw new TypeError(label + " is required and must fit within " + limit + " characters.");
@@ -34,29 +30,18 @@ function normalize(body) {
   return site;
 }
 
-export function siteRoutes(directory, authenticate) {
+export function siteRoutes(authenticate, cloud) {
   const router = express.Router();
-  const file = join(directory, "site.json");
-  async function readSite() {
-    try { return JSON.parse(await readFile(file, "utf8")); }
-    catch (error) {
-      if (error.code === "ENOENT") return { contact: {}, posts: [] };
-      throw error;
-    }
-  }
   router.get("/api/site", async (_, res) => {
-    const { contact, posts } = await readSite();
+    const { contact, posts } = await cloud.readSite();
     res.json({ contact, posts: posts.filter(post => post.published) });
   });
-  router.get("/api/admin/site", authenticate, async (_, res) => res.json(await readSite()));
+  router.get("/api/admin/site", authenticate, async (_, res) => res.json(await cloud.readSite()));
   router.put("/api/admin/site", authenticate, express.json({limit:"1mb"}), async (req, res) => {
     let site;
     try { site = normalize(req.body); }
     catch (error) { return res.status(400).json({ error: error.message }); }
-    await mkdir(directory, { recursive: true });
-    const temporary = join(directory, randomUUID() + ".tmp");
-    await writeFile(temporary, JSON.stringify(site, null, 2));
-    await rename(temporary, file);
+    await cloud.writeSite(site);
     res.json(site);
   });
   return router;

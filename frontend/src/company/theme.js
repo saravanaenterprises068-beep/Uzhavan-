@@ -291,7 +291,8 @@ export function mountTheme() {
 				// being reopened after a previous submit (success/error message
 				// still showing, button disabled, old fields still filled in).
 				if (form) { form.reset(); form.querySelector('.wa-enquiry')?.remove(); }
-				if (productName && productIn) productIn.value = productName;
+				// Hidden inputs keep their assigned value through form.reset().
+				if (productIn) productIn.value = productName || '';
 				if (success) success.hidden = true;
 				if (error) error.hidden = true;
 				if (actions) actions.style.display = '';
