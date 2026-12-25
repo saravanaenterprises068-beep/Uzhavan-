@@ -1,3 +1,4 @@
+import ReferencePrices, { listedProducts, Enquire } from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import care from "./customer-care.html?raw";
 import { useEffect, useRef, useState } from "react";
@@ -23,7 +24,7 @@ function Pack({ product }) {
   </span>;
 }
 
-function Shelf({ products, onAdd, selected, onBuy, basket, copy = false }) {
+function Shelf({ products, onAdd, selected, onBuy, basket, enquiryOnly = false, copy = false }) {
   return <div className="grain-grid" aria-hidden={copy || undefined}>{products.map(product => {
     const held = basket.find(i => i.productId === product.id)?.quantity || 0;
     const full = held >= Math.min(100, product.stock);
@@ -35,27 +36,33 @@ function Shelf({ products, onAdd, selected, onBuy, basket, copy = false }) {
       </a>
       {selected && <p>{product.description}</p>}
       <div className="grain-buttons">
+        {enquiryOnly ? <Enquire product={product} copy={copy} /> : <>
         <button tabIndex={copy ? -1 : undefined} disabled={full} onClick={event => onAdd(product, event.currentTarget)}>{!product.stock ? "Sold out" : full ? "All available packs in cart" : "Add to cart"}</button>
         {onBuy && <button disabled={!product.stock} onClick={() => onBuy(product)}>Buy now</button>}
+        </>}
       </div>
     </article>;
   })}</div>;
 }
 
-export function RiceShop({ products, basket, onAdd, onBuy }) {
+export function OfflineShop() {
+  return <RiceShop products={listedProducts} basket={[]} enquiryOnly />;
+}
+
+export function RiceShop({ products, basket, onAdd, onBuy, enquiryOnly = false }) {
   const id = new URLSearchParams(location.search).get("product");
   const selected = products.find(p => p.id === id);
   return <div className="grain-shop">
     <header><a href="/">Uzhavan<small>BY SARAVANA RICE MART</small></a></header>
     <main className="grain-shelf" id="our-rice">
-      <Tracking token={localStorage.getItem("uzhavan-last-tracking")} />
+      {!enquiryOnly && <Tracking token={localStorage.getItem("uzhavan-last-tracking")} />}
       <a href={id ? "/shop" : "/#products"}>← {id ? "All rice varieties" : "Home"}</a>
       <h1>{selected ? selected.name : "Shop our rice"}</h1>
-      <p className="pickup-note">Prices in INR per pack. <a href="/shipping-and-delivery/">MSS counter pickup</a> with freight payable at collection. Choose Buy now to check out as a guest.</p>
+      {enquiryOnly ? <ReferencePrices /> : <p className="pickup-note">Prices in INR per pack. <a href="/shipping-and-delivery/">MSS counter pickup</a> with freight payable at collection. Choose Buy now to check out as a guest.</p>}
       <SellerDetails />
       {id && !selected && <p>This rice is no longer listed. Browse the available packs below.</p>}
       {!products.length && <p>There are no packs available today.</p>}
-      <Shelf products={selected ? [selected] : products} basket={basket} selected={selected} onAdd={onAdd} onBuy={onBuy} />
+      <Shelf enquiryOnly={enquiryOnly} products={selected ? [selected] : products} basket={basket} selected={selected} onAdd={onAdd} onBuy={onBuy} />
     </main>
     <footer dangerouslySetInnerHTML={{__html:care}}/>
   </div>;
@@ -106,7 +113,7 @@ function Featured({ openCart, requireCustomer }) {
     setBasket(items);
     openCart(items);
   }
-  if (error) return <p role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></p>;
+  if (error) return <><ReferencePrices /><ProductLoop products={listedProducts} basket={[]} enquiryOnly /></>;
   if (!products) return <p>Loading rice varieties…</p>;
   if (!products.length) return <p>There are no packs available today.</p>;
   return <>{notice && <p role="alert">{notice}</p>}<ProductLoop products={products} basket={basket} onAdd={add} /></>;

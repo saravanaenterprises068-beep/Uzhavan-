@@ -1,3 +1,4 @@
+import ReferencePrices, { listedProducts, Enquire } from "../ReferencePrices";
 import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 
@@ -23,11 +24,22 @@ export function Catalogue({filters, Pack}) {
         if (!Array.isArray(data.products)) throw Error();
         setProducts(data.products);
       })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+      .catch(() => { if (!controller.signal.aborted) { setProducts(listedProducts); setFailed(true); } });
     return () => controller.abort();
   }, []);
 
-  if (failed) return <p role="alert">Unable to load products. <button className="btn btn-primary" onClick={() => location.reload()}>Retry</button></p>;
+
+  useEffect(() => {
+    if (!failed) return;
+    const buttons = document.querySelectorAll(".products-page .js-quote-open");
+    function ask(event) {
+      event.stopImmediatePropagation();
+      window.open("https://wa.me/919952499582?text=Please%20send%20me%20a%20bulk%20rice%20quote.", "_blank", "noopener,noreferrer");
+    }
+    buttons.forEach(button => button.addEventListener("click", ask, true));
+    return () => buttons.forEach(button => button.removeEventListener("click", ask, true));
+  }, [failed]);
+
   if (!products) return <p role="status">Loading products…</p>;
   if (!products.length) return <p role="status">No products are available yet.</p>;
 
@@ -55,6 +67,7 @@ export function Catalogue({filters, Pack}) {
           }}>{type || "All"}</button>)}
       </div>
     </>, filters)}
+    {failed && <ReferencePrices />}
     <div className="products-toolbar">
       <p className="products-count" aria-live="polite"><strong>{matches.length}</strong> {matches.length === 1 ? "Product" : "Products"}</p>
       <div className="products-sort">
@@ -73,11 +86,13 @@ export function Catalogue({filters, Pack}) {
               <div className="product-badges"><span className="product-badge">{product.highlight}</span></div>
               <h3 className="product-name"><a href={url}>{product.name}</a></h3>
               <p className="product-sub">{product.description}</p>
-              <p className="catalogue-price">₹{product.price.toLocaleString("en-IN")} · {product.weight} · {product.stock ? "In stock" : "Out of stock"}</p>
+              <p className="catalogue-price">₹{product.price.toLocaleString("en-IN")} · {product.weight} · {failed ? "Listed price" : product.stock ? "In stock" : "Out of stock"}</p>
             </div>
             <div className="product-info-footer">
+              {failed ? <Enquire product={product} /> : <>
               {product.stock > 0 && <a className="btn btn-primary" href={url}>Shop now</a>}
               <button className="ps-cat" onClick={() => document.querySelector('[data-quote-modal="products"]')._quoteOpen(product.name)}>Get a quote</button>
+              </>}
             </div>
           </div>
         </article>;

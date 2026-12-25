@@ -45,3 +45,15 @@
   .branch-strip [data-branch] > div:first-child {grid-column:1/-1}
   .seller-record > div, .order-seller {flex-direction:column; align-items:start; gap:4px}
 }
+
+#store-catalogue {scroll-margin-top:105px}
+.grain-shop .catalogue-note, #store-catalogue .catalogue-note, #featured-store .catalogue-note {
+  margin:0 auto 22px; padding:14px 18px; background:#fff7ea; border:1px solid #ebd3b5;
+  color:#673623; border-radius:12px; max-width:850px; line-height:1.55; font-size:15px;
+}
+.grain-buttons a.pack-enquiry, .product-info-footer a.pack-enquiry {
+  display:inline-flex; align-items:center; justify-content:center; min-height:44px; padding:10px 16px;
+  color:white; background:#8c3d2b; border-radius:10px; font-size:15px; font-weight:600; text-decoration:none;
+}
+.grain-buttons a.pack-enquiry {flex:1}
+.grain-buttons a.pack-enquiry:hover, .product-info-footer a.pack-enquiry:hover {background:#692b1e}
