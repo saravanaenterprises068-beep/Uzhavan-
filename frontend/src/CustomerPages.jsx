@@ -1,6 +1,7 @@
+import {offlineStore, basketEnquiry} from "./ReferencePrices";
 import care from "./customer-care.html?raw";
 import {useEffect, useState} from "react";
-import {api, CertificateDialog} from "./App";
+import {api, money, CertificateDialog} from "./App";
 import {readBasket, basketKey} from "./RiceShop";
 import {ParcelCheckout, Tracking} from "./ParcelCheckout";
 import "./customer.css";
@@ -108,12 +109,11 @@ function Profile({user}) {
 
 function Checkout({user}) {
   const [store,setStore]=useState(null);
-  const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
   const [order,setOrder]=useState(null);
   const direct=new URLSearchParams(location.search).get("product");
-  useEffect(()=>{api("/api/store").then(setStore).catch(e=>setError(e.message))},[]);
-  if(!store) return <main className="member-main">{error||"Loading checkout…"}</main>;
+  useEffect(()=>{api("/api/store").then(setStore).catch(()=>setStore(offlineStore))},[]);
+  if(!store) return <main className="member-main">Loading checkout…</main>;
   const items=direct?[{productId:direct,quantity:1}]:readBasket();
   const lines=items.map(i=>({...i,product:store.products.find(p=>p.id===i.productId)}));
   const back=()=>location.assign(direct?"/shop?product="+encodeURIComponent(direct):"/shop?cart");
@@ -121,6 +121,20 @@ function Checkout({user}) {
   if(!lines.length || lines.some(l=>!l.product || l.quantity>l.product.stock)) return <main className="member-main">
     <h1>{lines.length?"Your basket needs an update":"Your basket is empty"}</h1><a href="/shop?cart">Return to shop →</a></main>;
   const subtotal=lines.reduce((sum,l)=>sum+l.product.price*l.quantity,0);
+  if (store.offline) return <main className="member-main full-checkout">
+    <h1>Review your order</h1>
+    <section className="order-seller">
+      {lines.map(({product,quantity})=><div key={product.id} style={{width:"100%"}}>
+        <strong>{product.name}</strong> &middot; {product.weight} &times; {quantity} &middot; {money(product.price*quantity)}
+      </div>)}
+      <strong>Estimated total {money(subtotal)}</strong>
+    </section>
+    <p>Online payment is temporarily unavailable. No order has been placed. Confirm the price, stock and MSS pickup charges with the shop before ordering.</p>
+    <div className="dialog-actions">
+      <button className="button button-quiet" onClick={back}>{direct?"Back to product":"Edit cart"}</button>
+      <a className="button button-primary" target="_blank" rel="noopener noreferrer" href={basketEnquiry(lines)}>Enquire on WhatsApp</a>
+    </div>
+  </main>;
   const gift=store.gifts.filter(g=>g.active && subtotal>=g.minimumSpend).sort((a,b)=>b.minimumSpend-a.minimumSpend)[0];
   function complete(result){
     if(!direct) {
@@ -145,7 +159,7 @@ export default function CustomerPages({path}) {
       if(!u && path==="/profile") return location.replace("/login");
       if(u && ["/login","/signup"].includes(path)) return location.replace("/profile");
       setUser(u);
-    }).catch(e=>setError(e.message))}
+    }).catch(e=>path==="/checkout" ? setUser(null) : setError(e.message))}
     load();
     function restore(e){if(e.persisted) location.reload()}
     window.addEventListener("pageshow",restore);

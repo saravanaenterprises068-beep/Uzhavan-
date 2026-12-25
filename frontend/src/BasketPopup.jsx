@@ -16,7 +16,7 @@ function BasketPopup({ dialog, store, items, save }) {
   const close = () => dialog.close();
   return <CartDialog {...store} items={cart} onClose={close}
     onBrowse={() => {
-      const shelf = document.querySelector("#products");
+      const shelf = document.querySelector("#store-catalogue, #products");
       if (shelf) shelf.scrollIntoView({ block: "center" });
       else location.assign("/shop");
     }}
@@ -29,7 +29,7 @@ export function showBasket(dialog, store, items, sync) {
     localStorage.setItem(basketKey, JSON.stringify(next));
     sync();
   };
-  const available = items.flatMap(item => {
+  const available = store.offline ? items : items.flatMap(item => {
     const product = store.products.find(p => p.id === item.productId);
     return product?.stock ? [{ ...item, quantity: Math.min(item.quantity, product.stock, 100) }] : [];
   });
