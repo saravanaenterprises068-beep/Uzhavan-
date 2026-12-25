@@ -9,7 +9,7 @@ import "./theme.css";
 import "./preview.css";
 
 const pages = import.meta.glob("./pages/*.html", { query: "?raw", import: "default" });
-const aliases = new Map([["/about", "/about-us"], ["/export", "/exports"], ["/contact", "/contact-us"]]);
+const aliases = new Map([["/pricing", "/products"], ["/about", "/about-us"], ["/export", "/exports"], ["/contact", "/contact-us"]]);
 
 function animateNavigation(root) {
   const menu = [...root.querySelectorAll("#primary-menu a")];
@@ -112,6 +112,10 @@ export async function renderCompany(root, path) {
         method: "POST", headers: {"Content-Type":"application/json"},
         body: JSON.stringify({kind:"contact", fields})
       });
+      if (!response.headers.get("content-type")?.includes("application/json")) {
+        status.textContent = "Online enquiries are unavailable. Please use the email or WhatsApp link above.";
+        return;
+      }
       const result = await response.json();
       if (!response.ok || !result.id) throw new Error(result.error || "Please try again.");
       form.reset();

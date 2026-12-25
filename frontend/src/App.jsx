@@ -3,7 +3,7 @@ import { Tracking } from "./ParcelCheckout";
 import { Hubs, Dispatch } from "./HubAdmin";
 import EnquiryAdmin from "./EnquiryAdmin";
 import SiteEditor from "./SiteEditor";
-import { RiceShop, readBasket, basketKey } from "./RiceShop";
+import { RiceShop, OfflineShop, readBasket, basketKey } from "./RiceShop";
 const isShop = location.pathname.replace(/\/+$/, "") === "/shop";
 const shopName = "Uzhavan";
 import Account, { SaveRice } from "./Account";
@@ -1337,6 +1337,7 @@ function App() {
   }
 
   if (!storeData) {
+    if (isShop && loadError) return <OfflineShop />;
     const message = isAdmin
       ? adminAuthError || (adminAccess === "checking" ? "Checking admin access…" : "Opening shop management…")
       : loadError || "Opening the Uzhavan rice shelf…";

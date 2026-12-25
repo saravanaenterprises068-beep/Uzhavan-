@@ -1,3 +1,4 @@
+import ReferencePrices from "../ReferencePrices";
 import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 
@@ -27,7 +28,7 @@ export function Catalogue({filters, Pack}) {
     return () => controller.abort();
   }, []);
 
-  if (failed) return <p role="alert">Unable to load products. <button className="btn btn-primary" onClick={() => location.reload()}>Retry</button></p>;
+  if (failed) return <ReferencePrices />;
   if (!products) return <p role="status">Loading products…</p>;
   if (!products.length) return <p role="status">No products are available yet.</p>;
 

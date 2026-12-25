@@ -1,3 +1,4 @@
+import ReferencePrices from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import care from "./customer-care.html?raw";
 import { useEffect, useRef, useState } from "react";
@@ -40,6 +41,14 @@ function Shelf({ products, onAdd, selected, onBuy, basket, copy = false }) {
       </div>
     </article>;
   })}</div>;
+}
+
+export function OfflineShop() {
+  return <div className="grain-shop">
+    <header><a href="/">Uzhavan<small>BY SARAVANA RICE MART</small></a></header>
+    <main className="grain-shelf"><ReferencePrices /><SellerDetails /></main>
+    <footer dangerouslySetInnerHTML={{__html:care}}/>
+  </div>;
 }
 
 export function RiceShop({ products, basket, onAdd, onBuy }) {
@@ -106,7 +115,7 @@ function Featured({ openCart, requireCustomer }) {
     setBasket(items);
     openCart(items);
   }
-  if (error) return <p role="alert">{error} <button onClick={()=>location.reload()}>Retry</button></p>;
+  if (error) return <a className="grain-all" href="/products/">View rice varieties and prices</a>;
   if (!products) return <p>Loading rice varieties…</p>;
   if (!products.length) return <p>There are no packs available today.</p>;
   return <>{notice && <p role="alert">{notice}</p>}<ProductLoop products={products} basket={basket} onAdd={add} /></>;
