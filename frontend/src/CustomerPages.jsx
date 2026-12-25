@@ -1,3 +1,4 @@
+import care from "./customer-care.html?raw";
 import {useEffect, useState} from "react";
 import {api, CertificateDialog} from "./App";
 import {readBasket, basketKey} from "./RiceShop";
@@ -153,5 +154,6 @@ export default function CustomerPages({path}) {
   return <div className="members">
     <header><a href="/">Uzhavan<small>BY SARAVANA RICE</small></a><nav><a href="/shop">Shop rice</a>{user && <a href="/profile">My orders</a>}</nav></header>
     {error ? <p role="alert">{error}</p> : user===undefined ? <p>Loading…</p> : path==="/checkout"?<Checkout user={user}/>:path==="/profile"?<Profile user={user}/>:<Auth signup={path==="/signup"}/>}
+    <footer dangerouslySetInnerHTML={{__html:care}}/>
   </div>;
 }

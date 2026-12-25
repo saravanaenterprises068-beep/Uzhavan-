@@ -1,3 +1,4 @@
+import "./environment.js";
 import { customerRoutes, account } from "./customers.js";
 import { orderUpdate, startReminders } from "./commerce.js";
 import { initialHubs, editHub, parcelDetails, assignTracking } from "./parcel.js";
@@ -8,14 +9,6 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from "node:crypt
 import { openFirestore } from "./firestore.js";
 import { fileURLToPath } from "node:url";
 
-// Local development only. Render supplies its own environment variables.
-if (process.env.NODE_ENV !== "production" && process.loadEnvFile) {
-  try {
-    process.loadEnvFile(fileURLToPath(new URL("./.env", import.meta.url)));
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
-}
 const cloud = await openFirestore(process.env.FIRESTORE_EMULATOR_HOST ? process.env.EMULATOR_SHOP : undefined);
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -492,6 +485,17 @@ app.delete("/api/admin/gifts/:id", async (request, response) => {
   });
   response.status(204).end();
 });
+
+// Optional single-origin deployment. Keep API errors out of the SPA fallback.
+if (process.env.SERVE_FRONTEND === "true") {
+  const dist = fileURLToPath(new URL("../frontend/dist/", import.meta.url));
+  app.use("/api", (_req, res) => res.status(404).json({error:"Unknown API route."}));
+  app.use(express.static(dist, {index:false}));
+  app.get(/^\/(?:[a-z-]+\/?)?$/, (req, res, next) => {
+    if (!req.accepts("html")) return next();
+    res.sendFile("index.html", {root:dist});
+  });
+}
 
 app.use((error, _request, response, _next) => {
   if (error instanceof HttpError || error.parcelError) {

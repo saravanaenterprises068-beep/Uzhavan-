@@ -1,18 +1,33 @@
+import { withStoreDefaults } from "./storePolicies";
 import { instagram } from "./company/links";
 import { useEffect, useState } from "react";
 
+const policies = [
+  ["dispatch", "Dispatch time after payment"],
+  ["delivery", "Transit or pickup time and service areas"],
+  ["cancellation", "Cancellation window and conditions"],
+  ["returns", "Return window, eligibility and costs"],
+  ["refund", "Refund method, processing and credit timelines"]
+];
 const fields = [
+  ["tradeName", "Registered trade name"], ["legalName", "Proprietor (legal name)"], ["registration", "GSTIN, FSSAI and Udyam (separate with |)"],
   ["address", "Main branch address"], ["phone", "Shared phone number", "tel"],
   ["email", "Email", "email"], ["credit", "Made with love by"],
   ["instagram", "Instagram", "url"], ["facebook", "Facebook", "url"], ["youtube", "YouTube", "url"],
 ];
+
+function editorSite(data) {
+  const contact = withStoreDefaults(data.contact);
+  contact.instagram ||= instagram;
+  return {...data, contact};
+}
 
 export default function SiteEditor({ api }) {
   const [site, setSite] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    api("/api/admin/site").then(data=>setSite({...data,contact:{...data.contact,instagram:data.contact.instagram || instagram}})).catch(error => setMessage(error.message));
+    api("/api/admin/site").then(data=>setSite(editorSite(data))).catch(error => setMessage(error.message));
   }, [api]);
   if (!site) return <p className="admin-tab-content">{message || "Loading homepage…"}</p>;
 
@@ -27,7 +42,7 @@ export default function SiteEditor({ api }) {
     event.preventDefault();
     setBusy(true);
     try {
-      setSite(await api("/api/admin/site", { method: "PUT", body: JSON.stringify(site) }));
+      setSite(editorSite(await api("/api/admin/site", { method: "PUT", body: JSON.stringify(site) })));
       setMessage("Saved. Published entries are now visible on the website.");
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
@@ -54,8 +69,12 @@ export default function SiteEditor({ api }) {
         </button>)}
       </div>
       <div className="admin-form"><h3>Main branch &amp; footer</h3>
-        <p>One phone number serves the main branch, B2B, drumstick supply and exports. Blank fields stay hidden.</p>
+        <p>Use the same identity and contact details as your merchant application. Clearing a seller field restores the original business details. Update the FSSAI number if it changes on renewal.</p>
+        <p>Review before submission &middot; {[...fields.slice(0,6),...policies].filter(([key])=>!site.contact[key]?.trim()).map(([,label])=>label).join(", ") || "All fields filled. Verify the public pages before submitting."}</p>
         <div className="field-grid">{fields.map(([key,label,type])=><label key={key}>{label}<input type={type || "text"} maxLength={350} placeholder={type==="url"?"https://":""} value={site.contact[key] || ""} onChange={e=>edit({contact:{...site.contact,[key]:e.target.value}})}/></label>)}</div>
+        <h3>Shipping, cancellations and refunds</h3>
+        <p>Review these estimates and terms with the shop before launch. Clearing a policy restores its default wording. Saving publishes these details on the <a href="/shipping-and-delivery/" target="_blank" rel="noreferrer">shipping</a> and <a href="/cancellation-and-refund-policy/" target="_blank" rel="noreferrer">refund</a> pages.</p>
+        {policies.map(([key,label])=><label key={key}>{label}<textarea rows={3} maxLength={350} value={site.contact[key] || ""} onChange={e=>edit({contact:{...site.contact,[key]:e.target.value}})}/></label>)}
       </div>
       <button className="button button-primary" style={{marginBlock:18}}>{busy?"Saving…":"Save homepage"}</button>
       <p role="status">{message}</p>

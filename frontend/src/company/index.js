@@ -1,6 +1,7 @@
 import { setupCustomers } from "./customers";
 import { renderUpdates } from "./updates.js";
 import { mountShopping } from "../RiceShop.jsx";
+import care from "../customer-care.html?raw";
 import shell from "./shell.html?raw";
 import titles from "./titles.json";
 import { mountTheme } from "./theme.js";
@@ -61,6 +62,7 @@ export async function renderCompany(root, path) {
   };
   const [content] = load ? await Promise.all([load(), styles[slug]?.()]) : [ '<main id="primary" class="missing"><h1>Page not found</h1><a href="/">Return home</a></main>'];
   root.innerHTML = shell;
+  root.querySelector(".footer-bottom").insertAdjacentHTML("beforebegin", care);
   root.querySelector("#content").innerHTML = content;
   if (slug === "about-us") {
     const gallery = root.querySelector(".branch-openings");
@@ -96,12 +98,29 @@ export async function renderCompany(root, path) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
   }
-  root.addEventListener("submit", event => {
-    if (event.target.matches(".quote-form")) return;
+  root.querySelector(".cf-form")?.addEventListener("submit", async event => {
     event.preventDefault();
-    const status = event.target.querySelector(".preview-note");
-    status.textContent = "Preview complete. No information was sent or saved.";
-    status.scrollIntoView({ block: "nearest" });
+    const form = event.currentTarget;
+    const button = form.querySelector("button");
+    if (button.disabled) return;
+    const status = form.querySelector("[role=status]");
+    button.disabled = true;
+    status.textContent = "Sending your message...";
+    try {
+      const fields = Object.fromEntries(new FormData(form));
+      const response = await fetch("/api/enquiries", {
+        method: "POST", headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({kind:"contact", fields})
+      });
+      const result = await response.json();
+      if (!response.ok || !result.id) throw new Error(result.error || "Please try again.");
+      form.reset();
+      status.textContent = "Message received. Your reference is " + result.id;
+    } catch (error) {
+      status.textContent = "Message could not be confirmed. Please call us or try again. " + error.message;
+    } finally {
+      button.disabled = false;
+    }
   });
   renderUpdates(root);
   mountShopping(root);

@@ -1,3 +1,5 @@
+import SellerDetails from "./SellerDetails";
+import care from "./customer-care.html?raw";
 import { useEffect, useRef, useState } from "react";
 import { Tracking } from "./ParcelCheckout";
 import { createRoot } from "react-dom/client";
@@ -34,7 +36,7 @@ function Shelf({ products, onAdd, selected, onBuy, basket, copy = false }) {
       {selected && <p>{product.description}</p>}
       <div className="grain-buttons">
         <button tabIndex={copy ? -1 : undefined} disabled={full} onClick={event => onAdd(product, event.currentTarget)}>{!product.stock ? "Sold out" : full ? "All available packs in cart" : "Add to cart"}</button>
-        {selected && <button disabled={!product.stock} onClick={() => onBuy(product)}>Buy now</button>}
+        {onBuy && <button disabled={!product.stock} onClick={() => onBuy(product)}>Buy now</button>}
       </div>
     </article>;
   })}</div>;
@@ -44,15 +46,18 @@ export function RiceShop({ products, basket, onAdd, onBuy }) {
   const id = new URLSearchParams(location.search).get("product");
   const selected = products.find(p => p.id === id);
   return <div className="grain-shop">
-    <header><a href="/">Uzhavan<small>BY SARAVANA RICE Mart</small></a></header>
+    <header><a href="/">Uzhavan<small>BY SARAVANA RICE MART</small></a></header>
     <main className="grain-shelf" id="our-rice">
       <Tracking token={localStorage.getItem("uzhavan-last-tracking")} />
       <a href={id ? "/shop" : "/#products"}>← {id ? "All rice varieties" : "Home"}</a>
       <h1>{selected ? selected.name : "Shop our rice"}</h1>
+      <p className="pickup-note">Prices in INR per pack. <a href="/shipping-and-delivery/">MSS counter pickup</a> with freight payable at collection. Choose Buy now to check out as a guest.</p>
+      <SellerDetails />
       {id && !selected && <p>This rice is no longer listed. Browse the available packs below.</p>}
       {!products.length && <p>There are no packs available today.</p>}
       <Shelf products={selected ? [selected] : products} basket={basket} selected={selected} onAdd={onAdd} onBuy={onBuy} />
     </main>
+    <footer dangerouslySetInnerHTML={{__html:care}}/>
   </div>;
 }
 

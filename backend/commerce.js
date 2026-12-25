@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 const env = process.env;
 const whatsappSender = "919952499582";
 export const paymentMode = env.RAZORPAY_KEY_ID && env.RAZORPAY_KEY_SECRET
-  ? "razorpay" : env.NODE_ENV === "production" ? "unavailable" : "demo";
+  ? "razorpay" : env.FIRESTORE_EMULATOR_HOST && env.NODE_ENV !== "production" ? "demo" : "unavailable";
 
 export function authentic(value, signature, secret = env.RAZORPAY_KEY_SECRET) {
   if (!secret || !/^[a-f\d]{64}$/i.test(signature || "")) return false;

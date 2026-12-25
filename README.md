@@ -77,6 +77,18 @@ Admin → Requests stores enquiries even without Meta credentials. Review unsent
 4. For opted-in confirmations, set WHATSAPP_PHONE_ID (the Meta phone number ID for +91 99524 99582), WHATSAPP_TOKEN, WHATSAPP_GRAPH_VERSION (including the v prefix), WHATSAPP_TEMPLATE, and WHATSAPP_LANGUAGE (defaults to en). The token must be able to read display_phone_number for that ID and send messages. The backend blocks sends if the lookup fails or the number differs. Use an approved utility template with four positional body parameters, in order — receiver, order ID, rupee amount including the currency symbol, and counter name. Example template text is “Hello {{1}}, Uzhavan order {{2}} for {{3}} is confirmed. Your MSS pickup counter is {{4}}. Freight is payable at pickup.” Approval and customer consent are required. Admin → Orders shows the submission status. Accepted means Meta accepted the request. It does not confirm delivery. Failed or unconfigured notifications need manual follow-up.
 5. After booking with MSS, enter the GC/LR number in **Admin → Orders**. The receipt and shop tracking link open the [official MSS tracker](https://www.metturtransports.com/tracking/) where the customer enters their GC/LR and booking mobile number. The shop remembers only the latest tracking token in this browser. MSS booking and live tracking take place on the carrier side.
 
+## Razorpay website review
+
+For a single Render web service use the repository root, build with `npm ci --include=dev && npm run build` and start with `npm start`. Set `SERVE_FRONTEND=true`, `NODE_ENV=production`, a private `ADMIN_ACCESS_CODE` and the Firestore configuration above. For separate hosting keep the API proxy described above. Demo orders are limited to a non-production Firestore emulator.
+
+Before sharing the public HTTPS URL, confirm registered name, physical address, email, phone, applicable registrations and approved shipping, cancellation, return and refund wording in the admin homepage editor. Verify product availability, INR prices, pickup counters and freight. Send a contact request and verify receipt in Admin. Check the following paths signed out.
+
+- About and contact at `/about-us/` and `/contact-us/`
+- Pricing at `/shop`. Select Buy now to reach guest checkout.
+- `/terms-and-conditions/`, `/privacy-policy/`, `/cancellation-and-refund-policy/` and `/shipping-and-delivery/`
+
+Follow [Razorpay's website instructions](https://razorpay.com/docs/payments/dashboard/account-settings/business-website-details). Payment review is accessible before credentials are configured. Complete a test payment with test keys on an isolated store before accepting payments. Test captures still create orders and change inventory.
+
 ## Before production
 
 The admin API requires a server-side session issued after a valid access code; repeated incorrect attempts are temporarily rate-limited. The development fallback access code is `Admin123$1`; production startup fails unless `ADMIN_ACCESS_CODE` is set. Use HTTPS so the secure session cookie is enabled. The access code is intentionally not included in the frontend.
@@ -84,7 +96,7 @@ The admin API requires a server-side session issued after a valid access code; r
 
 ## Company site
 
-The root and public information pages use the static templates in `frontend/src/company` and assets in `frontend/public/rice`. Quote and private label forms save to Admin → Requests. Logo files are stored privately in Firestore. Newsletter and general contact forms remain previews. Messaging, maps, videos and documents use third-party destinations.
+The root and public information pages use the static templates in `frontend/src/company` and assets in `frontend/public/rice`. Quote and private label forms save to Admin → Requests. Logo files are stored privately in Firestore. Contact requests appear in the same inbox for email follow-up. Messaging, maps, videos and documents use third-party destinations.
 
 The templates, photography, branding and theme are adapted from [Ramajeyam Rice](https://ramajeyamrice.com/). Its WordPress theme declares GPL v2 or later in the stylesheet. The local adaptation changes routing, styling, media loading and forms, and removes tracking. See `frontend/src/company/COPYING`. Confirm permission for the branding, images and editorial material before publishing.
 
