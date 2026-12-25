@@ -9,7 +9,7 @@ function normalize(body) {
   const { contact, posts } = body ?? {};
   if (!contact || !Array.isArray(posts)) throw new TypeError("Invalid site content.");
   const clean = {};
-  for (const key of ["address", "phone", "email", "instagram", "facebook", "youtube", "credit"]) {
+  for (const key of ["tradeName", "legalName", "registration", "dispatch", "delivery", "cancellation", "returns", "refund", "address", "phone", "email", "instagram", "facebook", "youtube", "credit"]) {
     clean[key] = contact[key]?.trim?.() ? requireText(contact[key], key, 350) : "";
   }
   if (clean.phone && !/^\+?[0-9 ()-]{7,25}$/.test(clean.phone)) throw new TypeError("Check the branch phone number.");

@@ -57,7 +57,7 @@ test("Admin workflows and customer-facing store", {skip:!host}, async t => {
     assert.deepEqual((await store())[kind],initial[kind]);
   });
   await t.test("footer, events, news and articles including drafts",async()=>{
-    const contact={address:"Chennai",email:"info@example.test",phone:"9000000000",instagram:"https://example.test/"};
+    const contact={tradeName:"QA Store",legalName:"QA Owner",dispatch:"Test dispatch",refund:"Test refund",address:"Chennai",email:"info@example.test",phone:"9000000000",instagram:"https://example.test/"};
     const posts=["event","news","article"].map(type=>({type,date:"2026-12-25",published:false,title:type,body:"Test details"}));
     const save=()=>request("admin/site","PUT",{contact,posts});
     await request("admin/site","PUT",{contact:{phone:"bad"},posts},400);
@@ -67,9 +67,17 @@ test("Admin workflows and customer-facing store", {skip:!host}, async t => {
     for(const post of posts){post.published=true;post.title+=" edited"}
     await save();
     assert.deepEqual((await request("site")).posts,posts);
-    assert.equal((await request("site")).contact.email,contact.email);
+    for(const key of Object.keys(contact)) assert.equal((await request("site")).contact[key],contact[key]);
     posts.splice(0);await save();
     assert.deepEqual((await request("site")).posts,[]);
+  });
+  await t.test("contact requests reach admin without requiring a phone or opting into WhatsApp",async()=>{
+    const fields={name:"Customer",email:"qa@example.test",subject:"Pickup",message:"Where can I collect?"};
+    await request("enquiries","POST",{kind:"contact",fields:{...fields,message:""}},400);
+    const {id}=await request("enquiries","POST",{kind:"contact",fields,consent:true},201);
+    const saved=(await request("admin/enquiries")).find(q=>q.id===id);
+    assert.deepEqual(saved.fields,fields);
+    assert.equal(saved.consent,false);
   });
   await t.test("quotes, exports, logo access, consent, replies and closure",async()=>{
     const fields={company:"QA",quantity:"100 bags",phone:"9000000000",name:"Test",email:"qa@example.test"};

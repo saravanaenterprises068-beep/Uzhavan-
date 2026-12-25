@@ -1,3 +1,4 @@
+import SellerDetails from "./SellerDetails";
 import { useEffect, useRef, useState } from "react";
 
 const money = n => "₹" + n.toLocaleString("en-IN");
@@ -125,6 +126,7 @@ export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal
   }
   return <form className="parcel" ref={form} onSubmit={submit}>
     <div className="parcel-steps"><strong aria-current={step===1?"step":undefined}>1 · Parcel counter &amp; receiver</strong><strong aria-current={step===2?"step":undefined}>2 · Payment &amp; confirmation</strong></div>
+    {step===1 && paymentMode==="unavailable" && <p role="status">Online payments are currently unavailable. You can review pickup costs or <a href="/contact-us/">contact us</a> for help.</p>}
     <div className="parcel-layout"><div>
       {step===1 ? <>
         <div className="parcel-intro"><strong>MSS Parcel Service</strong><span>Counter pickup only</span></div>
@@ -173,11 +175,14 @@ export function ParcelCheckout({hubs = [], paymentMode, profile, lines, subtotal
       <div>Subtotal<strong>{money(subtotal)}</strong></div>
       <div className="parcel-total">Total now<strong>{money(subtotal)}</strong></div>
       <p><strong>Pay at pickup</strong><br/>{hub ? money(hub.freight)+" × "+count+(count===1?" bag = ":" bags = ")+money(hub.freight*count) : "Select a counter for freight."}</p>
+      {hub && <div>Including pickup freight<strong>{money(subtotal+hub.freight*count)}</strong></div>}
       {hub && <p>MSS · {hub.name}<br/>{hub.city} {hub.pin}</p>}
       <a href={mssUrl} target="_blank" rel="noreferrer">MSS parcel tracker ↗</a>
     </aside></div>
     {error && <p role="alert" className="form-error">{error}</p>}
+    <SellerDetails />
+    {step===2 && <label className="wa-opt policy-consent"><input type="checkbox" required/><span>I agree to the <a href="/terms-and-conditions/" target="_blank" rel="noreferrer">terms and conditions</a> and have read the <a href="/privacy-policy/" target="_blank" rel="noreferrer">privacy</a>, <a href="/shipping-and-delivery/" target="_blank" rel="noreferrer">shipping</a> and <a href="/cancellation-and-refund-policy/" target="_blank" rel="noreferrer">cancellation and refund</a> policies.</span></label>}
     <div className="dialog-actions"><button className="button button-quiet" type="button" disabled={busy} onClick={()=>step===2?changeStep(1):back()}>{step===2?"Change pickup or receiver":"Back"}</button>
-    <button className="button button-primary" disabled={busy || !hubs.length || (step===2 && !["demo","razorpay"].includes(paymentMode))}>{busy?"Confirming…":step===1?"Continue to payment":paymentMode==="demo"?"Place demo order":"Pay "+money(subtotal)+" with Razorpay"}</button></div>
+    <button className="button button-primary" disabled={busy || !hubs.length || (step===2 && !["demo","razorpay"].includes(paymentMode))}>{busy?"Confirming…":step===1?"Continue to payment":paymentMode==="demo"?"Place demo order":paymentMode!=="razorpay"?"Payments unavailable":"Pay "+money(subtotal)+" with Razorpay"}</button></div>
   </form>;
 }

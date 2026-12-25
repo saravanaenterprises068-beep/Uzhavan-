@@ -313,7 +313,7 @@ export function mountTheme() {
         const button = document.querySelector('.hero-video-facade');
         if (!button) return;
         const player = document.createElement('iframe');
-        player.title = 'Ramajeyam Rice';
+        player.title = 'Rice processing video';
         player.allow = 'autoplay; encrypted-media; fullscreen';
         player.className = 'hero-banner-video';
         const origin = 'https://www.youtube-nocookie.com';
@@ -388,7 +388,7 @@ export function mountTheme() {
 
 	function initHarvestInvite() {
         const invite = document.querySelector('.harvest-invite');
-        if (!invite) return;
+        if (!invite || location.pathname !== '/') return;
         const key = 'uzhavan.farmerPromiseSeen';
         try {
             if (sessionStorage.getItem(key)) return;

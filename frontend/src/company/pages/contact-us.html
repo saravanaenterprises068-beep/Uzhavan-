@@ -1,6 +1,7 @@
 <main id="primary" class="mill-contact container">
-<h1>Contact Uzhavan</h1><div data-branch></div>
-<form class="cf-form" method="dialog">
+<h1>Contact Uzhavan</h1>
+<section class="seller-record" data-seller aria-label="Registered seller"></section><div data-branch></div>
+<form class="cf-form" method="post">
 
 
 <div class="cf-row">
@@ -20,14 +21,14 @@
 </div>
 <div class="cf-field">
 <label for="cf-subject">Subject</label>
-<input id="cf-subject" name="subject" placeholder="General enquiry" type="text"/>
+<input id="cf-subject" name="subject" maxlength="120" placeholder="General enquiry" type="text"/>
 </div>
 </div>
 <div class="cf-field">
 <label for="cf-message">Message <span class="req">*</span></label>
-<textarea id="cf-message" name="message" placeholder="How can we help you?" required="" rows="4"></textarea>
+<textarea id="cf-message" name="message" maxlength="500" placeholder="How can we help you?" required="" rows="4"></textarea>
 </div>
 <div class="cf-actions">
 <button class="cf-submit" type="submit">Send Message <span class="cf-submit-icon"><svg fill="none" stroke="currentColor" stroke-width="2" viewbox="0 0 24 24"><path d="M5 12h13M13 6l6 6-6 6"></path></svg></span></button>
 </div>
-<small class="preview-note" role="status">Preview only. This form does not send or save your details.</small></form></main>
+<small class="preview-note" role="status">Please avoid sharing card details or OTPs. <a href="/privacy-policy/">Privacy policy</a></small></form></main>

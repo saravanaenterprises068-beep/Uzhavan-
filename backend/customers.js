@@ -88,20 +88,23 @@ export function customerRoutes(getStore, update, admin, cloud) {
 
   router.post("/api/enquiries",limit(12),express.json({limit:"3mb"}),async(req,res)=>{
     const {kind,fields,logo,consent}=req.body || {};
-    check(["products","export","label"].includes(kind) && fields,"Choose a request type.");
+    check(["products","export","label","contact"].includes(kind) && fields,"Choose a request type.");
     const data={};
-    for(const key of ["name","company","business","phone","email","product","city","country","category","volume","quantity","packaging","message"]){
+    for(const key of ["name","company","business","phone","email","product","city","country","category","volume","quantity","packaging","subject","message"]){
       const value=String(fields[key]||"").trim();
       check(value.length<=(key==="message"?500:120),"Please shorten "+key+".");
       if(value) data[key]=value;
     }
     const digits=data.phone?.replace(/[\s()-]/g,"") || "";
     const to=/^[6-9]\d{9}$/.test(digits) ? "91"+digits : digits.replace(/^\+/,"");
-    check(data.name && /^[1-9]\d{9,14}$/.test(to),"Enter a name and valid contact number with country code.");
-    if(kind!=="products") check(data.company && data.quantity,"Enter your company and quantity.");
+    if(kind==="contact"){
+      check(data.name && data.message && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email || ""),"Enter your name, email and message.");
+      if(data.phone) check(/^[1-9]\d{9,14}$/.test(to),"Check your contact number.");
+    } else check(data.name && /^[1-9]\d{9,14}$/.test(to),"Enter a name and valid contact number with country code.");
+    if(kind==="export" || kind==="label") check(data.company && data.quantity,"Enter your company and quantity.");
     if(kind==="export") check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email),"Enter your email.");
     const id=randomUUID();
-    const item={id,kind,fields:data,to,consent:consent===true,createdAt:new Date().toISOString(),status:"New"};
+    const item={id,kind,fields:data,to,consent:kind!=="contact" && consent===true,createdAt:new Date().toISOString(),status:"New"};
     if(kind==="label"){
       const match=typeof logo==="string" && logo.match(/^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/);
       check(match,"Choose a PNG, JPEG or WebP logo.");
@@ -114,6 +117,7 @@ export function customerRoutes(getStore, update, admin, cloud) {
     }
     await update(next=>{(next.enquiries ??= []).unshift(item)});
     res.status(201).json({id});
+    if(kind==="contact") return;
     const details=Object.entries(data).map(([k,v])=>k+" — "+v).join(" · ");
     const [staff,customer]=await Promise.all([
       message(process.env.WHATSAPP_STAFF_NUMBER,"STAFF",[kind,id,details.slice(0,900)]),

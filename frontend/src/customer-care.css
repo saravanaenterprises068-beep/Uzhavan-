@@ -1,0 +1,47 @@
+.care-links {
+  display:flex; flex-wrap:wrap; justify-content:center; gap:4px 24px;
+  background:#faf4eb; padding:16px 5%; border-block:1px solid #e8dbcb;
+}
+.care-links a, .site-footer .care-links a {
+  display:inline-flex; align-items:center; min-height:42px; margin:0;
+  color:#763522; font:600 14px/1.5 "DM Sans","Google Sans",sans-serif;
+  text-decoration:none; text-underline-offset:4px;
+}
+.care-links a:hover, .care-links a:focus-visible {text-decoration:underline}
+@media(max-width:650px){
+  .care-links {display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}
+}
+.store-policy {
+  width:min(90%,760px);margin:auto;padding:clamp(36px,6vw,88px) 0;
+  color:#402c23;font:400 17px/1.7 "Google Sans",sans-serif;
+}
+.store-policy header {font-size:14px;color:#755744}
+.store-policy h1 {font:700 clamp(38px,6vw,62px)/1.07 "Cormorant Garamond", Georgia,serif;color:#833a27;margin:20px 0 36px;text-wrap:balance}
+.store-policy h2 {font-size:23px;line-height:1.25;margin:30px 0 10px}
+.store-policy p {font:inherit;margin:0 0 14px;color:inherit}
+.store-policy a, .parcel .policy-consent a, .grain-shelf .pickup-note a {color:#853923;text-decoration:underline;text-underline-offset:3px}
+.store-policy aside {margin-top:36px;padding:20px;background:#faf2e7;border-left:3px solid #963f28}
+.cf-form [role=status], [data-branch] {overflow-wrap:anywhere}
+.grain-shop .grain-buttons {flex-wrap:wrap}
+.grain-shop .grain-buttons button {flex:1 0 105px}
+.grain-shelf .pickup-note {margin:-12px 0 28px;line-height:1.6}
+.parcel .policy-consent {margin:22px 0;line-height:1.6}
+
+.seller-record, .order-seller {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap;
+  gap:12px 28px; font-size:14px; line-height:1.65; overflow-wrap:anywhere;
+}
+.seller-record > div {display:flex; flex-wrap:wrap; gap:5px 24px}
+.seller-record > div:first-child {display:grid; gap:0}
+.site-footer .seller-record {padding:20px 5%; color:#fff2dc; border-bottom:1px solid #ffffff38}
+.seller-record strong {font-size:17px}
+.mill-contact .seller-record, .order-seller {
+  padding:16px 20px; border:1px solid #e6d5c3; border-radius:12px; background:#fcf7ef; color:#57392c;
+}
+.mill-contact .seller-record {grid-column:1/-1}
+.order-seller {margin:20px 0}
+.order-seller a {color:#843722; text-decoration:underline; text-underline-offset:3px}
+@media(max-width:640px){
+  .branch-strip [data-branch] > div:first-child {grid-column:1/-1}
+  .seller-record > div, .order-seller {flex-direction:column; align-items:start; gap:4px}
+}

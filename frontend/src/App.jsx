@@ -1,3 +1,4 @@
+import SellerDetails from "./SellerDetails";
 import { Tracking } from "./ParcelCheckout";
 import { Hubs, Dispatch } from "./HubAdmin";
 import EnquiryAdmin from "./EnquiryAdmin";
@@ -776,6 +777,7 @@ function OrderFlight() {
 function Bill({ order }) {
   return (
     <div className="bill">
+      <SellerDetails />
       <div className="bill-meta"><strong>{order.id}</strong><span>{new Date(order.createdAt).toLocaleDateString("en-IN")}</span></div>
       <p><strong>{order.customer.name}</strong><br />{order.customer.address}<br />{order.customer.phone}</p>
       {order.items.map(line => (
@@ -941,7 +943,7 @@ function AdminPage({ storeData, onReload, onLogout }) {
         </div>
         <div className="admin-workspace">
           <div className="admin-tabs" role="tablist" aria-label="Shop administration">
-            <button role="tab" aria-selected={tab === "site"} className={tab === "site" ? "active" : ""} onClick={() => setTab("site")}>Events, news &amp; articles</button>
+            <button role="tab" aria-selected={tab === "site"} className={tab === "site" ? "active" : ""} onClick={() => setTab("site")}>Site, policies &amp; news</button>
             <button role="tab" aria-selected={tab === "products"} className={tab === "products" ? "active" : ""} onClick={() => setTab("products")}>Rice products <span>{storeData.products.length}</span></button>
             <button role="tab" aria-selected={tab === "gifts"} className={tab === "gifts" ? "active" : ""} onClick={() => setTab("gifts")}>Free gifts <span>{storeData.gifts.length}</span></button>
             <button role="tab" aria-selected={tab === "hubs"} className={tab === "hubs" ? "active" : ""} onClick={() => setTab("hubs")}>Pickup hubs</button>
@@ -1337,7 +1339,7 @@ function App() {
   if (!storeData) {
     const message = isAdmin
       ? adminAuthError || (adminAccess === "checking" ? "Checking admin access…" : "Opening shop management…")
-      : loadError || "Opening the Ulavan rice shelf…";
+      : loadError || "Opening the Uzhavan rice shelf…";
     return <main className="loading-screen"><span className="brand-mark"><Icon name="grain" size={23} /></span><h1>Good rice takes care.</h1><p>{message}</p>{loadError && !isAdmin && <button className="button button-primary" onClick={() => reloadStore().catch((error) => setLoadError(error.message))}>Try again</button>}</main>;
   }
 

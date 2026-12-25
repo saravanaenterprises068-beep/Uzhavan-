@@ -1,3 +1,4 @@
+import { withStoreDefaults } from "../storePolicies";
 import { instagram } from "./links";
 import "./updates.css";
 
@@ -20,14 +21,29 @@ const socialIcons = {
   YouTube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path fill="currentColor" stroke="none" d="M10 8.5v7L16 12Z"/>'
 };
 
-function showContact(root, contact) {
+function showContact(root, saved) {
+  const contact = withStoreDefaults(saved);
   const phone = contact.phone;
+  for (const line of root.querySelectorAll("[data-policy]")) {
+    const text = contact[line.dataset.policy];
+    if (text) line.textContent = text;
+  }
+  for (const slot of root.querySelectorAll("[data-seller]")) {
+    const identity = element("div", "");
+    identity.append(element("strong", contact.tradeName), element("span", "Proprietor: " + contact.legalName));
+    const numbers = element("div", "");
+    for (const entry of contact.registration.split("|")) {
+      if (entry.trim()) numbers.append(element("span", entry.trim()));
+    }
+    slot.replaceChildren(identity, numbers);
+  }
   const call = () => element("a", phone, "tel:" + phone.replace(/[^+0-9]/g, ""));
   for (const slot of root.querySelectorAll("[data-branch]")) {
     const branch = element("div", "");
     branch.append(element("strong", "Main Branch"), element("a", "Uzhavan Rice Mart HQ ↗", "https://share.google/pZi0mHlqqvdZlOoQQ"));
+    branch.append(element("span", contact.tradeName));
     if (contact.address) branch.append(element("span", contact.address));
-    if (phone) branch.append(call());
+    branch.append(call(), element("a", "Chat on WhatsApp", "https://wa.me/919952499582"));
     if (contact.email) branch.append(element("a", contact.email, "mailto:" + contact.email));
     slot.replaceChildren(branch);
     if (phone) for (const label of ["B2B", "Drumstick supply", "Exports"]) {
