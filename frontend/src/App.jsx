@@ -1,9 +1,10 @@
+import { offlineStore } from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import { Tracking } from "./ParcelCheckout";
 import { Hubs, Dispatch } from "./HubAdmin";
 import EnquiryAdmin from "./EnquiryAdmin";
 import SiteEditor from "./SiteEditor";
-import { RiceShop, OfflineShop, readBasket, basketKey } from "./RiceShop";
+import { RiceShop, readBasket, basketKey } from "./RiceShop";
 const isShop = location.pathname.replace(/\/+$/, "") === "/shop";
 const shopName = "Uzhavan";
 import Account, { SaveRice } from "./Account";
@@ -12,7 +13,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import usePreviewMotion from "./usePreviewMotion";
 import BasketDelivery, { SackTie, TiedSack, WovenBasket } from "./BasketDelivery";
 
-const money = (amount) =>
+export const money = (amount) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
@@ -662,7 +663,7 @@ function BasketEntrance({ entryTarget }) {
   );
 }
 
-export function CartDialog({ onBrowse, items, products, gifts, onClose, onQuantity, onRemove, entryTarget }) {
+export function CartDialog({ offline, onBrowse, items, products, gifts, onClose, onQuantity, onRemove, entryTarget }) {
   const dialogRef = useRef(null);
   useDialogFocus(dialogRef, onClose);
   const cartItems = items.map((item) => ({ ...item, product: products.find((product) => product.id === item.productId) })).filter((item) => item.product);
@@ -711,7 +712,7 @@ export function CartDialog({ onBrowse, items, products, gifts, onClose, onQuanti
                   <div className="quantity-control">
                     <button onClick={() => onQuantity(product.id, quantity - 1)} aria-label={`Remove one ${product.name}`}><Icon name="minus" size={15} /></button>
                     <span aria-live="polite">{quantity}</span>
-                    <button disabled={quantity >= Math.min(product.stock, 100)} onClick={() => onQuantity(product.id, quantity + 1)} aria-label={`Add one ${product.name}`}><Icon name="plus" size={15} /></button>
+                    <button disabled={quantity >= Math.min(product.stock ?? 100, 100)} onClick={() => onQuantity(product.id, quantity + 1)} aria-label={`Add one ${product.name}`}><Icon name="plus" size={15} /></button>
                   </div>
                   <button className="remove-link" aria-label={`Remove ${product.name} from basket`} onClick={() => onRemove(product.id)}>Remove</button>
                 </article>
@@ -727,8 +728,9 @@ export function CartDialog({ onBrowse, items, products, gifts, onClose, onQuanti
                 <progress aria-label={`Progress towards ${nextGift.name}`} value={subtotal} max={nextGift.minimumSpend} />
                 <small>{nextGift.name}</small>
               </div>}
-              <p className="basket-certificate"><Icon name="sprout" size={18} /> Farmer-welfare certificate included</p>
-              <div className="summary-row summary-total" aria-live="polite"><span>Total</span><strong>{money(subtotal)}</strong></div>
+              {!offline && <p className="basket-certificate"><Icon name="sprout" size={18} /> Farmer-welfare certificate included</p>}
+              <div className="summary-row summary-total" aria-live="polite"><span>{offline ? "Estimated total" : "Total"}</span><strong>{money(subtotal)}</strong></div>
+              {offline && <p>Saved on this device. Stock and pickup charges still need confirmation.</p>}
               <button className="button button-primary button-wide" onClick={() => location.assign("/checkout")}>Continue to checkout <Icon name="arrow" size={17} /></button>
             </div>
           </div>
@@ -1066,44 +1068,8 @@ function AdminLogin({ onSubmit, error, busy }) {
 
 const emptyAccount = { profile: null, addresses: [], wishlist: [], preferences: {} };
 
-function CustomerAuthDialog({ returnFocus, onClose }) {
-  const dialogRef = useRef(null);
-  const [Auth, setAuth] = useState(null);
-  const [signup, setSignup] = useState(false);
-  const [error, setError] = useState("");
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    dialog.showModal();
-    let active = true;
-    Promise.all([import("./CustomerPages.jsx"), import("./customer.css")])
-      .then(([module]) => { if (active) setAuth(() => module.Auth); })
-      .catch(() => { if (active) setError("The account form could not be loaded. Please close this dialog and try again."); });
-    return () => {
-      active = false;
-      if (dialog.open) dialog.close();
-      if (returnFocus?.isConnected) returnFocus.focus();
-    };
-  }, [returnFocus]);
-  useEffect(() => {
-    requestAnimationFrame(() => {
-      if (dialogRef.current?.open) dialogRef.current.querySelector('[name="email"]')?.focus();
-    });
-  }, [Auth, signup]);
-  return <dialog ref={dialogRef} className="account-auth-dialog" aria-label={signup ? "Create an account" : "Log in"}
-    onCancel={event => { event.preventDefault(); onClose(); }}
-    onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <button className="account-auth-close" type="button" aria-label="Close account form" onClick={onClose}>×</button>
-    <div className="members account-auth-members">
-      {Auth
-        ? <Auth key={signup ? "signup" : "login"} signup={signup} onModeChange={setSignup} />
-        : <p role={error ? "alert" : "status"}>{error || "Loading account form…"}</p>}
-    </div>
-  </dialog>;
-}
-
 function App() {
   const [storeData, setStoreData] = useState(null);
-  const [loadError, setLoadError] = useState("");
   const [cart, setCart] = useState(isShop ? readBasket : readSavedCart);
   const [delivery, setDelivery] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -1111,9 +1077,6 @@ function App() {
   const [cartOrigin, setCartOrigin] = useState(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [account, setAccount] = useState(emptyAccount);
-  const [customerSession, setCustomerSession] = useState({ status: "loading", user: null });
-  const [loginOpen, setLoginOpen] = useState(false);
-  const loginReturnFocus = useRef(null);
   const initialCartRequest = useRef(isShop && new URLSearchParams(location.search).has("cart"));
   function toggleSaved(id) {
     setAccount(current => ({
@@ -1127,7 +1090,7 @@ function App() {
       const product = storeData.products.find(entry => entry.id === item.productId);
       const existing = next.find(entry => entry.productId === item.productId);
       const quantity = (existing?.quantity || 0) + item.quantity;
-      if (!product || quantity > Math.min(product.stock, 100)) return "Not enough stock for this quantity. Your basket is unchanged.";
+      if (!product || quantity > Math.min(product.stock ?? 100, 100)) return "Not enough stock for this quantity. Your basket is unchanged.";
       if (existing) existing.quantity = quantity;
       else next.push({ productId: item.productId, quantity });
     }
@@ -1144,43 +1107,12 @@ function App() {
   const [adminBusy, setAdminBusy] = useState(false);
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
-  function requestLogin(opener) {
-    loginReturnFocus.current = opener;
-    setCartOpen(false);
-    setLoginOpen(true);
-  }
-
-  function clearGuestBasket() {
-    setCart([]);
-    try {
-      localStorage.removeItem(basketKey);
-    } catch {
-      setToast("Your browser cannot clear the saved basket.");
+  useEffect(() => {
+    if (storeData && initialCartRequest.current) {
+      initialCartRequest.current = false;
+      setCartOpen(true);
     }
-  }
-
-  useEffect(() => {
-    if (isAdmin) return undefined;
-    let active = true;
-    api("/api/account").then(user => {
-      if (!active) return;
-      setCustomerSession({ status: "ready", user });
-      if (!user && isShop) clearGuestBasket();
-    }).catch(error => {
-      if (!active) return;
-      setCustomerSession({ status: "error", user: null });
-      setToast(`Unable to verify your sign-in: ${error.message}`);
-    });
-    return () => { active = false; };
-  }, [isAdmin]);
-
-  useEffect(() => {
-    if (!initialCartRequest.current || customerSession.status === "loading") return;
-    initialCartRequest.current = false;
-    if (customerSession.status === "error") return;
-    if (customerSession.user) setCartOpen(true);
-    else requestLogin(null);
-  }, [customerSession]);
+  }, [storeData]);
 
   async function reloadStore() {
     const nextStore = await api("/api/store");
@@ -1191,13 +1123,12 @@ function App() {
       }));
     }
     setStoreData(nextStore);
-    setLoadError("");
     return nextStore;
   }
 
   useEffect(() => {
     if (!isAdmin) {
-      reloadStore().catch((error) => setLoadError(error.message));
+      reloadStore().catch(() => setStoreData(offlineStore));
       return;
     }
     api("/api/admin/session")
@@ -1244,24 +1175,10 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  async function addToCart(product, opener) {
-    let user;
-    try {
-      user = await api("/api/account");
-    } catch (error) {
-      setToast(`Unable to verify your sign-in: ${error.message}`);
-      return;
-    }
-    if (!user) {
-      setCustomerSession({ status: "ready", user: null });
-      clearGuestBasket();
-      requestLogin(opener);
-      return;
-    }
-    setCustomerSession({ status: "ready", user });
+  function addToCart(product, opener) {
     const existing = cart.find((item) => item.productId === product.id);
-    if (existing && existing.quantity >= Math.min(100, product.stock)) {
-      setToast(`Only ${product.stock} pack(s) of ${product.name} are available.`);
+    if (existing && existing.quantity >= Math.min(100, product.stock ?? 100)) {
+      setToast(`Only ${product.stock ?? 100} pack(s) of ${product.name} are available.`);
       return;
     }
     if (isShop) {
@@ -1290,7 +1207,7 @@ function App() {
     const product = storeData.products.find((item) => item.id === productId);
     setCart((current) => {
       if (quantity < 1) return current.filter((item) => item.productId !== productId);
-      if (!product || quantity > Math.min(100, product.stock)) return current;
+      if (!product || quantity > Math.min(100, product.stock ?? 100)) return current;
       return current.map((item) => item.productId === productId ? { ...item, quantity } : item);
     });
   }
@@ -1337,23 +1254,21 @@ function App() {
   }
 
   if (!storeData) {
-    if (isShop && loadError) return <OfflineShop />;
     const message = isAdmin
       ? adminAuthError || (adminAccess === "checking" ? "Checking admin access…" : "Opening shop management…")
-      : loadError || "Opening the Uzhavan rice shelf…";
-    return <main className="loading-screen"><span className="brand-mark"><Icon name="grain" size={23} /></span><h1>Good rice takes care.</h1><p>{message}</p>{loadError && !isAdmin && <button className="button button-primary" onClick={() => reloadStore().catch((error) => setLoadError(error.message))}>Try again</button>}</main>;
+      : "Opening the Uzhavan rice shelf…";
+    return <main className="loading-screen"><span className="brand-mark"><Icon name="grain" size={23} /></span><h1>Good rice takes care.</h1><p>{message}</p></main>;
   }
 
   return (
     <>
       {isAdmin
         ? <AdminPage storeData={storeData} onReload={reloadStore} onLogout={logoutAdmin} />
-        : <RiceShop products={storeData.products} basket={cart} onAdd={addToCart} onBuy={product=>location.assign("/checkout?product="+encodeURIComponent(product.id))} />}
-      {loginOpen && <CustomerAuthDialog returnFocus={loginReturnFocus.current} onClose={() => setLoginOpen(false)} />}
+        : <RiceShop offline={storeData.offline} onCart={event=>{setCartOrigin(event.currentTarget);setCartOpen(true)}} products={storeData.products} basket={cart} onAdd={addToCart} onBuy={product=>location.assign("/checkout?product="+encodeURIComponent(product.id))} />}
       {delivery && <BasketDelivery delivery={delivery} onFinish={setDelivery} />}
       {preview && <ProductPreview product={preview} onClose={() => setPreview(null)} onAdd={addToCart}
         onBuy={product => { setPreview(null); setBuyNow(product); }} />}
-      {(cartOpen || buyNow) && <CartDialog profile={{ name: "", phone: "", email: "", ...account.profile, address: account.addresses[0]?.address || "" }} direct={Boolean(buyNow)} items={buyNow ? [{ productId: buyNow.id, quantity: 1 }] : cart} products={storeData.products} gifts={storeData.gifts} hubs={storeData.hubs} paymentMode={storeData.paymentMode} entryTarget={cartOrigin} onClose={() => { setCartOpen(false); setBuyNow(null); setCartOrigin(null); }} onQuantity={setCartQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.productId !== id))} onComplete={completeOrder} />}
+      {(cartOpen || buyNow) && <CartDialog offline={storeData.offline} profile={{ name: "", phone: "", email: "", ...account.profile, address: account.addresses[0]?.address || "" }} direct={Boolean(buyNow)} items={buyNow ? [{ productId: buyNow.id, quantity: 1 }] : cart} products={storeData.products} gifts={storeData.gifts} hubs={storeData.hubs} paymentMode={storeData.paymentMode} entryTarget={cartOrigin} onClose={() => { setCartOpen(false); setBuyNow(null); setCartOrigin(null); }} onQuantity={setCartQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.productId !== id))} onComplete={completeOrder} />}
       {profileOpen && <Account account={account} orders={orders} store={storeData} money={money}
         basketTotal={cart.reduce((total, item) => total + item.quantity * (storeData.products.find(p => p.id === item.productId)?.price || 0), 0)}
         update={changes => setAccount(current => ({ ...current, ...changes }))} toggle={toggleSaved}

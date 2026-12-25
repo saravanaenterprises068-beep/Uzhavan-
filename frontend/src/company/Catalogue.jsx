@@ -1,11 +1,11 @@
-import ReferencePrices, { listedProducts, Enquire } from "../ReferencePrices";
+import ReferencePrices, { listedProducts } from "../ReferencePrices";
 import {useEffect, useState} from "react";
 import {createPortal} from "react-dom";
 
 const pageSize = 5;
 const categoryOf = product => product.category || "Rice";
 
-export function Catalogue({filters, Pack}) {
+export function Catalogue({filters, Pack, onAdd}) {
   const [products, setProducts] = useState(null);
   const [failed, setFailed] = useState(false);
   const [category, setCategory] = useState("");
@@ -89,10 +89,8 @@ export function Catalogue({filters, Pack}) {
               <p className="catalogue-price">₹{product.price.toLocaleString("en-IN")} · {product.weight} · {failed ? "Listed price" : product.stock ? "In stock" : "Out of stock"}</p>
             </div>
             <div className="product-info-footer">
-              {failed ? <Enquire product={product} /> : <>
-              {product.stock > 0 && <a className="btn btn-primary" href={url}>Shop now</a>}
-              <button className="ps-cat" onClick={() => document.querySelector('[data-quote-modal="products"]')._quoteOpen(product.name)}>Get a quote</button>
-              </>}
+              <button type="button" className="btn btn-primary" disabled={product.stock === 0} onClick={() => onAdd(product)}>{product.stock === 0 ? "Sold out" : "Add to cart"}</button>
+              {!failed && <button className="ps-cat" onClick={() => document.querySelector('[data-quote-modal="products"]')._quoteOpen(product.name)}>Get a quote</button>}
             </div>
           </div>
         </article>;
