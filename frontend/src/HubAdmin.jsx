@@ -1,8 +1,12 @@
+import HubMap from "./HubMap";
+import AdminDialog from "./AdminDialog";
 import { useEffect, useState } from "react";
 
-export function Hubs({api, perform, busy}) {
+export function Hubs({api, perform, busy, saveError, clearError}) {
   const [hubs, setHubs] = useState([]);
-  const [edit, setEdit] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const edit = editor?.hub;
+  function open(value) { clearError(); setEditor(value); }
   const [error, setError] = useState("");
   const load = async () => setHubs(await api("/api/admin/hubs"));
   useEffect(()=>{load().catch(e=>setError(e.message))},[]);
@@ -15,22 +19,24 @@ export function Hubs({api, perform, busy}) {
       await api("/api/admin/hubs"+(edit?"/"+edit.id:""),{method:edit?"PUT":"POST",body:JSON.stringify(body)});
       await load();
     },"Pickup hub saved.");
-    if (ok) {setEdit(null);form.reset()}
+    if (ok) setEditor(null);
   }
   function remove(h) {
     if (!confirm("Remove "+h.name+" from checkout? Existing orders will keep the counter details.")) return;
     perform(async()=>{
       await api("/api/admin/hubs/"+h.id,{method:"DELETE"});
-      if (h.id===edit?.id) setEdit(null);
       await load();
     },"Pickup hub removed.");
   }
   const field = (key,label,props={}) => <label>{label}<input required name={key} defaultValue={edit?.[key]??""} {...props}/></label>;
   return <div className="admin-tab-content parcel">
-    <h2>MSS pickup hubs</h2>
+    <div className="admin-section-heading"><h2>MSS pickup hubs</h2>
+      <button className="button button-primary" disabled={busy} onClick={()=>open({hub:null})}>+ Add hub</button>
+    </div>
     <p>GPS uses the counter coordinates. Add nearby PIN codes to suggest this counter to more customers.</p>
     {error && <p role="alert">{error}</p>}
-    <form key={edit?.id || "new"} onSubmit={save}>
+    {editor && <AdminDialog title={edit?"Edit pickup hub":"Add pickup hub"} onSubmit={save} busy={busy}
+      submitLabel={edit?"Save changes":"Add hub"} error={saveError} onClose={()=>open(null)}>
       <div className="parcel-fields">
         {field("name","Counter name")}{field("phone","Counter mobile",{type:"tel",pattern:"[6-9][0-9]{9}"})}
         {field("address","Street & landmark")}{field("city","City / area")}
@@ -39,12 +45,14 @@ export function Hubs({api, perform, busy}) {
         {field("servicePins","Nearby PIN codes (comma separated)",{required:false})}
         {field("freight","Freight per bag (₹)",{type:"number",min:0,max:10000,defaultValue:edit?.freight??109})}
       </div>
+      <label>Google Maps link (optional)
+        <input name="mapsUrl" type="url" maxLength={2048} placeholder="https://maps.app.goo.gl/…" defaultValue={edit?.mapsUrl || ""}/>
+        <small>Leave blank to use the latitude and longitude above.</small>
+      </label>
       <label className="wa-opt"><input type="checkbox" name="active" defaultChecked={edit?.active??true}/>Available at checkout</label>
-      <button disabled={busy} className="button button-primary">{edit?"Save hub":"Add hub"}</button>
-      {edit && <button type="button" className="button button-quiet" onClick={()=>setEdit(null)}>Cancel</button>}
-    </form>
-    {hubs.map(h=><div className="hub-admin" key={h.id}><span><strong>{h.name} · {h.city} {h.pin}</strong>{!h.active && " · Inactive"}<small>{h.address} · {h.phone} · ₹{h.freight}/bag</small></span>
-      <button className="button button-quiet" onClick={e=>{setEdit(h);e.currentTarget.closest(".parcel").scrollIntoView({block:"center"})}}>Edit</button>
+    </AdminDialog>}
+    {hubs.map(h=><div className="hub-admin" key={h.id}><span><strong>{h.name} · {h.city} {h.pin}</strong>{!h.active && " · Inactive"}<small>{h.address} · {h.phone} · ₹{h.freight}/bag</small><HubMap hub={h}/></span>
+      <button className="button button-quiet" disabled={busy} onClick={()=>open({hub:h})}>Edit</button>
       <button className="button button-quiet" disabled={busy} onClick={()=>remove(h)}>Remove</button>
     </div>)}
   </div>;

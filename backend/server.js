@@ -183,8 +183,33 @@ function adminOnly(request, response, next) {
   next();
 }
 
+function legacyPhotoUrl(photo) {
+  if (typeof photo !== "string") return photo;
+  return "data:image/" + (photo.startsWith("/9j/") ? "jpeg" : "webp") + ";base64," + photo;
+}
+
+function imageFromBody(body, existing) {
+  const image = {};
+  const imageUrl = body.imageUrl !== undefined ? body.imageUrl :
+    body.photo !== undefined ? legacyPhotoUrl(body.photo) : existing.imageUrl;
+  if (imageUrl != null) {
+    const data = typeof imageUrl === "string" && imageUrl.split(",", 2)[1];
+    const bytes = typeof data === "string" && data.length <= 400000 && Buffer.from(data,"base64");
+    const jpeg = bytes && bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 && bytes.at(-2) === 255 && bytes.at(-1) === 217;
+    if (!bytes || bytes.length < 30 || bytes.toString("base64") !== data ||
+        (!jpeg && (bytes.toString("latin1",0,4) !== "RIFF" || bytes.readUInt32LE(4) !== bytes.length-8 ||
+        !["WEBPVP8 ","WEBPVP8L","WEBPVP8X"].includes(bytes.toString("latin1",8,16))))) {
+      throw new HttpError(400,"Choose a valid photo up to 300 KB after compression.");
+    }
+    if (imageUrl !== legacyPhotoUrl(data)) throw new HttpError(400,"The photo format does not match its data URL.");
+    image.imageUrl = imageUrl;
+  }
+  return image;
+}
+
 function productFromBody(body, existing = {}) {
   return {
+    ...imageFromBody(body, existing),
     id: existing.id ?? randomUUID(),
     name: requireText(body.name, "Product name", 80),
     description: requireText(body.description, "Product description", 240),
@@ -198,6 +223,7 @@ function productFromBody(body, existing = {}) {
 
 function giftFromBody(body, existing = {}) {
   return {
+    ...imageFromBody(body, existing),
     id: existing.id ?? randomUUID(),
     name: requireText(body.name, "Gift name", 80),
     description: requireText(body.description, "Gift description", 240),
@@ -208,6 +234,7 @@ function giftFromBody(body, existing = {}) {
 
 app.use(customerRoutes(()=>store,updateStore,adminOnly,cloud));
 app.use(siteRoutes(adminOnly, cloud));
+app.use(["/api/admin/products","/api/admin/gifts"], adminOnly, express.json({limit:"420kb"}));
 app.use(express.json({ limit: "32kb", verify(req, _res, buffer) {
   if (req.path === "/api/razorpay/webhook") req.raw = buffer;
 } }));
@@ -292,21 +319,40 @@ app.put("/api/admin/orders/:id/tracking", async (req, res) => {
     return saved;
   }));
 });
-app.get("/api/tracking/:token", (req, res) => {
-  const order = store.orders.find(o => o.trackingToken === req.params.token);
+function requireBuyer(req, res, next) {
+  const buyer = account(store, req);
+  if (!buyer) throw new HttpError(401, "Please log in to continue.");
+  req.buyerId = buyer.id;
+  res.set("Cache-Control", "no-store");
+  next();
+}
+
+app.get("/api/tracking/:token", requireBuyer, (req, res) => {
+  const order = store.orders.find(o => o.userId === req.buyerId && o.trackingToken === req.params.token);
   if (!order) throw new HttpError(404, "Order not found.");
   res.set("Cache-Control", "no-store").json({gc: order.gc || ""});
 });
 
 function quote(next, req) {
   const body=req.body;
-  const days= requireWholeNumber(body?.days,"Supply duration",{minimum:1, maximum:730});
+  const supplyDate = body?.supplyDate ?? null;
+  let duration = body?.days;
+  if (supplyDate !== null) {
+    const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Kolkata"});
+    if (typeof supplyDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(supplyDate) ||
+        !Number.isFinite(Date.parse(supplyDate)) || new Date(supplyDate).toISOString().slice(0,10) !== supplyDate) {
+      throw new HttpError(400,"Select a valid rice supply date.");
+    }
+    duration = (Date.parse(supplyDate) - Date.parse(today)) / 86400000;
+    if (duration < 1 || duration > 730) throw new HttpError(400,"Choose a rice supply date between tomorrow and 730 days from today.");
+  }
+  const days = requireWholeNumber(duration,"Supply duration",{minimum:1, maximum:730});
   const buyer=account(next,req);
   const userId=buyer?.id;
   if ((body.accountCheckout === false && buyer) || (buyer && body.accountEmail && buyer.email !== body.accountEmail)) {
     throw new HttpError(409,"Your signed-in account changed. Refresh checkout before paying.");
   }
-  if (body.accountCheckout && !userId) throw new HttpError(401,"Your session expired. Please log in again.");
+  if (!userId || userId !== req.buyerId) throw new HttpError(401,"Your session expired. Please log in again.");
   const {customer, hub} = parcelDetails(next, body);
   if (!Array.isArray(body?.items) || body.items.length === 0 || body.items.length > 30) {
     throw new HttpError(400, "Add at least one rice pack before placing your order.");
@@ -342,9 +388,9 @@ function quote(next, req) {
     .sort((left, right) => right.minimumSpend - left.minimumSpend)[0] ?? null;
   if (subtotal !== body.subtotal) throw new HttpError(409, "Prices changed. Please reopen your basket.");
   return {
-    customer, hub, userId, days, reminderConsent:body.reminderConsent===true, items: lines, subtotal, total: subtotal,
+    customer, hub, userId, days, supplyDate, reminderConsent:body.reminderConsent===true, items: lines, subtotal, total: subtotal,
     freight: lines.reduce((sum, line) => sum + line.quantity * hub.freight, 0),
-    gift: gift ? { name: gift.name, description: gift.description } : null,
+    gift: gift ? { name: gift.name, description: gift.description, ...(gift.imageUrl && {imageUrl: gift.imageUrl}) } : null,
   };
 }
 
@@ -352,7 +398,9 @@ function complete(next, draft, payment) {
   const id = `UR-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 5).toUpperCase()}`;
   const createdAt = new Date().toISOString();
   const order = { ...draft, id, createdAt, payment, trackingToken: randomUUID(),
-    remindAt: draft.reminderConsent ? new Date(Date.now()+draft.days*86400000).toISOString() : null,
+    remindAt: !draft.reminderConsent ? null : draft.supplyDate
+      ? new Date(draft.supplyDate + "T09:00:00+05:30").toISOString()
+      : new Date(Date.now()+draft.days*86400000).toISOString(),
     whatsappStatus: draft.customer.whatsapp ? "pending" : "declined",
     certificate: { customerName: draft.customer.name, orderId: id, issuedAt: createdAt } };
   for (const line of draft.items) {
@@ -374,13 +422,13 @@ async function notify(order) {
   });
 }
 
-app.post("/api/orders", async (req, res) => {
+app.post("/api/orders", requireBuyer, async (req, res) => {
   if (paymentMode !== "demo") throw new HttpError(403, "Online payment is required.");
   const order = await updateStore(next => complete(next, quote(next, req), "demo"));
   res.status(201).json(await notify(order));
 });
 
-app.post("/api/payment/start", async (req, res) => {
+app.post("/api/payment/start", requireBuyer, async (req, res) => {
   if (paymentMode !== "razorpay") throw new HttpError(503, "Online payments are not configured.");
   const draft = quote(store, req);
   const amount = draft.total * 100;
@@ -409,11 +457,14 @@ async function settle(payment) {
   return result.order;
 }
 
-app.post("/api/payment/verify", async (req, res) => {
+app.post("/api/payment/verify", requireBuyer, async (req, res) => {
   const {razorpay_order_id: id, razorpay_payment_id: pid, razorpay_signature: signature} = req.body;
   if (paymentMode !== "razorpay" || !/^pay_\w+$/.test(pid) || !authentic(id + "|" + pid, signature)) {
     throw new HttpError(400, "Cannot verify payment.");
   }
+  const owner = store.pending.find(p => p.gatewayId === id)?.draft.userId
+    ?? store.orders.find(o => o.gatewayId === id)?.userId;
+  if (owner !== req.buyerId) throw new HttpError(404, "Payment not found.");
   const payment = await gateway("payments/" + pid);
   if (payment.order_id !== id || payment.id !== pid) throw new HttpError(400, "Payment mismatch.");
   res.json(await settle(payment));
@@ -515,7 +566,10 @@ app.use((error, _request, response, _next) => {
 });
 
 store = await cloud.load(() => structuredClone(initialStore));
-export const server = app.listen(port, () => {
+// Convert older split photo records in memory. The next store save persists the new shape.
+store.products = store.products.map(({photo, ...product}) =>
+  photo ? {...product, imageUrl:legacyPhotoUrl(photo)} : product);
+export const server = app.listen(port, process.env.FIRESTORE_EMULATOR_HOST ? "127.0.0.1" : undefined, () => {
   console.log(`Uzhavan Firestore API listening on http://localhost:${port}`);
 });
 

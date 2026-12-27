@@ -42,10 +42,8 @@
 }
 /* Full width Uzhavan navigation */
 .site-header .header-inner.container { width: 100%; max-width: none; padding-inline: clamp(20px, 4vw, 72px); gap: clamp(20px, 3vw, 56px); }
-.site-branding .custom-logo-link,
-.mobile-nav-brand { gap: 10px; text-decoration: none; }
-.site-branding .brand-wordmark,
-.mobile-nav-brand .brand-wordmark { min-width: 0; }
+.site-branding .custom-logo-link { gap: 10px; text-decoration: none; }
+.site-branding .brand-wordmark { min-width: 0; }
 .brand-wordmark { display: inline-flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 190px; padding: 5px 0; color: #8c3d2b; line-height: 1; text-decoration: none; }
 .brand-wordmark strong { font-family: var(--font-script); font-size: clamp(23px, 2vw, 30px); font-weight: 700; letter-spacing: -.4px; }
 .brand-wordmark small { margin-top: 5px; color: #705d52; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; white-space: nowrap; }
@@ -192,6 +190,7 @@ body:has(.harvest-invite[open]) { overflow: hidden; }
 .customer-links a:last-child { padding:11px 18px; background:#8c3d2b; color:white; border-radius:9px; }
 .customer-links a:last-child:hover { background:#652919; }
 .customer-links .member-icon:last-child { display:grid; place-items:center; border-radius:50%; width:44px; height:44px; padding:0; }
+.header-right .view-basket[hidden] { display:none; }
 .quote-consent { display:flex; gap:10px; font-size:14px; color:#5e4134; margin-bottom:20px; align-items:start; }
 .quote-consent input { accent-color:#8c3d2b; margin-top:3px; }
 .wa-enquiry { display:block; text-align:center; padding:12px; color:#813821; font-weight:600; }
@@ -200,18 +199,31 @@ body:has(.harvest-invite[open]) { overflow: hidden; }
  .main-navigation .nav-menu { gap:6px; }
  .site-header .header-right { gap:14px; }
 }
+body:has(.mobile-nav-overlay.open) :is(.harvest-scene, .rice-motion) { visibility:hidden; }
 @media(max-width:1080px){
  .site-header .main-navigation { display:none; }
- .site-header .hamburger { display:flex; }
+ .site-header .hamburger { display:flex; width:40px; height:40px; padding:0 8px; }
+ .site-header .header-right { align-items:center; }
+ .header-right .view-basket, .header-right .customer-links a:last-child {
+   display:inline-flex; align-items:center; justify-content:center; height:40px;
+   box-sizing:border-box; line-height:1; font-size:14px; padding:0 12px;
+ }
 }
 @media(max-width:640px){
+ .site-header .site-branding { flex:1; min-width:0; container-type:inline-size; }
+ .site-header .custom-logo-link { width:fit-content; }
+ .site-header .site-branding img.custom-logo { display:block; height:clamp(52px,15vw,66px); width:auto; filter:none; }
  .header-right .customer-links { gap:8px; font-size:13px; }
- .header-right .customer-links a:last-child:not(.member-icon) { padding:9px; }
+ .header-right .view-basket, .header-right .customer-links a:last-child:not(.member-icon) { padding:0 9px; font-size:13px; }
  .site-header .brand-wordmark small { font-size:8px; letter-spacing:1px; }
  .site-header .header-right { gap:8px; }
 }
 @media(max-width:420px) {
- .site-header .site-branding img.custom-logo { display:none; }
  .site-header .header-inner.container { padding-inline:10px; }
 }
-@media(max-width:355px) { .site-header .brand-wordmark small { display:none; } }
+@container (max-width:190px) {
+ .site-header .brand-wordmark small { display:none; }
+}
+@container (max-width:140px) {
+ .site-header .brand-wordmark { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+}

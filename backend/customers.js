@@ -28,7 +28,7 @@ export function account(store, req) {
   const session = store.sessions?.[token(req)];
   return session?.expires > Date.now() ? store.users.find(u=>u.id===session.userId) : null;
 }
-const profile = u => u && ({name:u.name,email:u.email,phone:u.phone});
+const profile = u => u && ({id:u.id,name:u.name,email:u.email,phone:u.phone});
 
 export function customerRoutes(getStore, update, admin, cloud) {
   const router = express.Router();
@@ -38,11 +38,24 @@ export function customerRoutes(getStore, update, admin, cloud) {
     if (req.method !== "GET" && req.get("sec-fetch-site")==="cross-site") return res.sendStatus(403);
     next();
   });
-  router.get("/api/account",(req,res)=>res.json(profile(account(getStore(),req))));
+  router.get("/api/account",(req,res)=>res.set("Cache-Control","no-store").json(profile(account(getStore(),req))));
+  router.patch("/api/account",authLimit,express.json({limit:"4kb"}),async(req,res)=>{
+    const name=String(req.body?.name || "").trim();
+    const phone=String(req.body?.phone || "").trim();
+    const result=await update(next=>{
+      const user=account(next,req);
+      check(user,"Please log in.",401);
+      check(name && name.length<=100 && /^[6-9]\d{9}$/.test(phone),"Enter your name and ten-digit mobile number.");
+      user.name=name;
+      user.phone=phone;
+      return profile(user);
+    });
+    res.json(result);
+  });
   router.get("/api/account/orders",(req,res)=>{
     const user = account(getStore(),req);
     check(user,"Please log in.",401);
-    res.json(getStore().orders.filter(o=>o.userId===user.id));
+    res.set("Cache-Control","no-store").json(getStore().orders.filter(o=>o.userId===user.id));
   });
   for (const action of ["signup","login"]) router.post("/api/account/"+action,authLimit,express.json(),async(req,res)=>{
     const email=String(req.body?.email || "").trim().toLowerCase();

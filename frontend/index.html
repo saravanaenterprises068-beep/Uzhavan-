@@ -21,6 +21,7 @@
         --cycle:1.12s;
       }
       #rice-wait.arrived { opacity:0; visibility:hidden; pointer-events:none }
+      #rice-wait > img { width:min(72vw,48vh,320px); height:auto; display:block }
       #rice-wait svg { width:min(82vw,46vh,350px); height:auto; overflow:visible; display:block }
       #rice-wait strong { font:bold clamp(34px,5vw,48px)/1.15 Georgia,serif; letter-spacing:-.055em; margin-top:10px }
       #rice-wait small { font:600 10px/1.5 Arial,sans-serif; letter-spacing:.24em; color:#805741; margin-top:6px }
@@ -110,6 +111,30 @@
           first = !sessionStorage.getItem("uzhavan.intro");
           sessionStorage.setItem("uzhavan.intro", "seen");
         } catch { first = !document.referrer; }
+        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const pageReady = new Promise(resolve => {
+          const observer = new MutationObserver(() => {
+            if (!root.childElementCount) return;
+            observer.disconnect();
+            resolve();
+          });
+          observer.observe(root, {childList:true});
+        });
+        function finish() {
+          loader.remove();
+          root.inert = false;
+          window.dispatchEvent(new Event("uzhavan:page-ready"));
+        }
+        if (first) {
+          const logo = new Image();
+          logo.alt = "";
+          logo.fetchPriority = "high";
+          logo.src = "/rice/themes/ramajeyam/images/Uzhavan_English_Logo_Png_01.png";
+          loader.replaceChildren(logo);
+          const visible = logo.decode().then(() => wait(600), () => {});
+          Promise.all([pageReady, Promise.race([visible, wait(1800)])]).then(finish);
+          return;
+        }
         const grains = loader.querySelector(".loader-grains");
         for (let i = 0; i < 13; i++) {
           const grain = document.createElementNS("http://www.w3.org/2000/svg","ellipse");
@@ -123,15 +148,6 @@
           grain.style.setProperty("--drift", drift + "px");
           grains.append(grain);
         }
-        const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-        const pageReady = new Promise(resolve => {
-          const observer = new MutationObserver(() => {
-            if (!root.childElementCount) return;
-            observer.disconnect();
-            resolve();
-          });
-          observer.observe(root, {childList:true});
-        });
         const images = Array.from(loader.querySelectorAll("image"), node => {
           const img = new Image();
           img.src = node.getAttribute("href");
@@ -141,15 +157,11 @@
           if (reduced) return;
           await Promise.race([Promise.allSettled(images), wait(1200)]);
           loader.classList.add("playing");
-          await wait(first ? 1450 : 740);
+          await wait(740);
         }
         Promise.all([pageReady, intro()]).then(() => {
-          root.inert = false;
           loader.classList.add("arrived");
-          setTimeout(() => {
-            loader.remove();
-            window.dispatchEvent(new Event("uzhavan:page-ready"));
-          }, reduced ? 0 : 260);
+          setTimeout(finish, reduced ? 0 : 260);
         });
       })();
     </script>

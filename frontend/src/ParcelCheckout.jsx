@@ -1,3 +1,4 @@
+import HubMap from "./HubMap";
 import {basketEnquiry} from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import { useEffect, useRef, useState } from "react";
@@ -54,7 +55,10 @@ export function Tracking({token}) {
 }
 
 export function ParcelCheckout({offline = false, hubs = [], paymentMode, profile, lines, subtotal, gift, api, back, complete, busy, setBusy}) {
-  const [days,setDays] = useState("");
+  const [supplyDate,setSupplyDate] = useState("");
+  const today = new Date().toLocaleDateString("sv-SE", {timeZone:"Asia/Kolkata"});
+  const dateAfter = days => new Date(Date.parse(today) + days * 86400000).toISOString().slice(0,10);
+  const days = (Date.parse(supplyDate) - Date.parse(today)) / 86400000;
   const [reminderConsent,setReminderConsent] = useState(false);
   const [step, setStep] = useState(1);
   const [hubId, select] = useState("");
@@ -114,11 +118,11 @@ export function ParcelCheckout({offline = false, hubs = [], paymentMode, profile
     if (offline || !["razorpay","demo"].includes(paymentMode)) return;
     setBusy(true); setError("");
     try {
-      const payload = {customer, days:Number(days), reminderConsent, accountCheckout:Boolean(profile), accountEmail:profile?.email, hubId, freight:hub.freight, subtotal,
+      const payload = {customer, days, supplyDate, reminderConsent, accountCheckout:true, accountEmail:profile?.email, hubId, freight:hub.freight, subtotal,
         items:lines.map(({productId,quantity})=>({productId,quantity}))};
       const order = paymentMode === "razorpay" ? await pay(api,payload)
         : await api("/api/orders",{method:"POST",body:JSON.stringify(payload)});
-      try { localStorage.setItem("uzhavan-last-tracking",order.trackingToken); } catch {}
+
       complete(order);
     } catch (e) { setError(e.message); }
     finally { setBusy(false); }
@@ -160,15 +164,19 @@ export function ParcelCheckout({offline = false, hubs = [], paymentMode, profile
         </div>
         {!offline && <>
         <h3>Your rice supply</h3>
-        <label>How many days will this rice last?<input required type="number" min="1" max="730" placeholder="For example, 30" value={days} onChange={e=>setDays(e.target.value)}/></label>
-        <label className="wa-opt"><input type="checkbox" checked={reminderConsent} onChange={e=>setReminderConsent(e.target.checked)}/>Remind me on WhatsApp when this supply runs out, counting from the order date.</label>
+        <label>When do you expect to run out of rice?
+          <input required type="date" name="supplyDate" min={dateAfter(1)} max={dateAfter(730)}
+            value={supplyDate} onChange={e=>setSupplyDate(e.target.value)}
+            onClick={e=>{ if (e.isTrusted && e.detail && e.currentTarget === e.target) e.currentTarget.showPicker?.(); }}/>
+        </label>
+        <label className="wa-opt"><input type="checkbox" checked={reminderConsent} onChange={e=>setReminderConsent(e.target.checked)}/>Remind me on WhatsApp on the selected date.</label>
         <label className="wa-opt"><input type="checkbox" checked={customer.whatsapp} onChange={e=>setCustomer({...customer,whatsapp:e.target.checked})}/>Send my order confirmation and MSS tracking details on WhatsApp from Uzhavan (+91 99524 99582).</label>
         </>}
       </> : <>
         <h3>Pickup &amp; receiver</h3>
         <p><strong>{customer.name}</strong> · {customer.phone}<br/>{customer.alternate} {customer.email}</p>
         <p>MSS · {hub.name}<br/>{hub.address}, {hub.city}, {hub.state} {hub.pin}<br/>Counter phone · {hub.phone}</p>
-        {!offline && <p>Rice supply · {days} days{reminderConsent && " · WhatsApp reminder requested"}</p>}
+        {!offline && <p>Rice supply until <strong>{new Date(supplyDate).toLocaleDateString("en-IN",{dateStyle:"medium", timeZone:"Asia/Kolkata"})}</strong>{reminderConsent && " · WhatsApp reminder requested"}</p>}
         <h3>Payment method</h3>
         {paymentMode==="razorpay" ? <p><strong>Razorpay</strong><br/>Pay securely by UPI, card, netbanking or wallet.</p> :
          <p>{paymentMode==="demo" ? "Preview order only. No money will be collected or WhatsApp message sent." : "Online payments are currently unavailable."}</p>}
@@ -177,12 +185,12 @@ export function ParcelCheckout({offline = false, hubs = [], paymentMode, profile
       </>}
     </div><aside><h3>Order summary</h3>
       {lines.map(l=><div key={l.productId}><span>{l.product.name}<small>{l.product.weight} × {l.quantity}</small></span><strong>{money(l.product.price*l.quantity)}</strong></div>)}
-      {gift && <div>{gift.name}<b>Free</b></div>}
+      {gift && <div><span className="reward-label">{gift.imageUrl && <img className="gift-photo" src={gift.imageUrl} alt=""/>}{gift.name}</span><b>Free</b></div>}
       <div>Subtotal<strong>{money(subtotal)}</strong></div>
       <div className="parcel-total">{offline?"Estimated rice total":"Total now"}<strong>{money(subtotal)}</strong></div>
       <p><strong>Pay at pickup</strong><br/>{hub ? money(hub.freight)+" × "+count+(count===1?" bag = ":" bags = ")+money(hub.freight*count) : "Select a counter for freight."}</p>
       {hub && <div>Including pickup freight<strong>{money(subtotal+hub.freight*count)}</strong></div>}
-      {hub && <p>MSS · {hub.name}<br/>{hub.city} {hub.pin}</p>}
+      {hub && <p>MSS · {hub.name}<br/>{hub.city} {hub.pin}<br/><HubMap hub={hub}/></p>}
       <a href={mssUrl} target="_blank" rel="noreferrer">MSS parcel tracker ↗</a>
     </aside></div>
     {error && <p role="alert" className="form-error">{error}</p>}

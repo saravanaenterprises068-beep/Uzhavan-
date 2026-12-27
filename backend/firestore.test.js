@@ -14,6 +14,7 @@ test("Firestore persists shop records, content and logos across restarts", {skip
     products:[{id:"rice",stock:10}],orders:[],gifts:[],hubs:[],pending:[],users:[],enquiries:[],sessions:{}
   }));
   store.products[0].stock--;
+  store.products[0].imageUrl="data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
   store.orders.unshift({id:"test-order",total:100});
   store.sessions.test = {userId:"test-user"};
   await cloud.save(store);

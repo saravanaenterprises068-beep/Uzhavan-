@@ -81,3 +81,6 @@ body:has(.basket-window[open]) { overflow: hidden; }
 .mss-track { margin:10px 0; font-size:14px; }
 .mss-track small { display:block; margin-top:4px; }
 .mss-track a { font-weight:600; color:#883c28; text-decoration:underline; }
+
+.grain-photo img.pack-photo { width:84%; max-width:275px; aspect-ratio:1.2; height:auto; object-fit:contain; transition:transform .25s; }
+.grain-product:hover .pack-photo { transform:translateY(-4px); }

@@ -1,3 +1,7 @@
+import HubMap from "./HubMap";
+import AdminDialog from "./AdminDialog";
+import {loginPopup} from "./loginPopup";
+import {currentBuyer, requireBuyer} from "./buyer";
 import { offlineStore } from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import { Tracking } from "./ParcelCheckout";
@@ -33,7 +37,7 @@ export async function api(path, options = {}) {
     });
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error("Cannot reach the shop API. Run `npm run dev` from the project root to start both services.");
+      throw new Error("The shop is temporarily unavailable. Please try again later.");
     }
     throw error;
   }
@@ -48,7 +52,7 @@ export async function api(path, options = {}) {
     }
     result = JSON.parse(responseBody);
   } catch {
-    throw new Error(`The shop API returned an empty or invalid response (HTTP ${response.status}). Run \`npm run dev\` from the project root to restart both services.`);
+    throw new Error("The shop is temporarily unavailable. Please try again later.");
   }
   if (!response.ok) {
     const error = new Error(result.error ?? "The request could not be completed.");
@@ -556,7 +560,7 @@ function HomePage({ wishlist, toggle, onProfile, storeData, onPreview, onAdd }) 
             {activeGifts.length === 0 ? <p className="empty-note">Our gift shelf is being restocked. Check back soon.</p> : activeGifts.map((gift, index) => (
               <div className="reward-row" key={gift.id}>
                 <span className="reward-number">{String(index + 1).padStart(2, "0")}</span>
-                <span className="reward-icon"><Icon name={index === 0 ? "grain" : "leaf"} size={20} /></span>
+                {gift.imageUrl ? <img className="gift-photo" src={gift.imageUrl} alt=""/> : <span className="reward-icon"><Icon name={index === 0 ? "grain" : "leaf"} size={20} /></span>}
                 <span className="reward-copy"><strong>{gift.name}</strong><small>{gift.description}</small></span>
                 <span className="reward-minimum">FREE FROM<br /><strong>{money(gift.minimumSpend)}</strong></span>
               </div>
@@ -703,7 +707,7 @@ export function CartDialog({ offline, onBrowse, items, products, gifts, onClose,
             <div className="cart-lines">
               {cartItems.map(({ product, quantity }) => (
                 <article className="cart-line" key={product.id}>
-                  <TiedSack />
+                  {product.imageUrl ? <img className="cart-photo" src={product.imageUrl} alt="" /> : <TiedSack />}
                   <div className="cart-line-copy">
                     <strong>{product.name}</strong>
                     <small>{product.weight} · {money(product.price)} each</small>
@@ -722,11 +726,12 @@ export function CartDialog({ offline, onBrowse, items, products, gifts, onClose,
             <div className="cart-summary">
               <h3>Order summary</h3>
               <div className="summary-row"><span>Rice ({packCount} {packCount === 1 ? "pack" : "packs"})</span><strong>{money(subtotal)}</strong></div>
-              {earnedGift && <div className="summary-row gift-earned"><span>{earnedGift.name}</span><strong>Free</strong></div>}
-              {nextGift && <div className="basket-reward">
-                <p>Add <strong>{money(nextGift.minimumSpend - subtotal)}</strong> more for a free gift</p>
+              {earnedGift && <div className="summary-row gift-earned"><span className="reward-label">{earnedGift.imageUrl && <img className="gift-photo" src={earnedGift.imageUrl} alt=""/>}{earnedGift.name}</span><strong>Free</strong></div>}
+              {nextGift && <div className="basket-reward" aria-live="polite">
+                {nextGift.imageUrl && <img className="gift-photo" src={nextGift.imageUrl} alt=""/>}
+                <p>Add <strong>{money(nextGift.minimumSpend - subtotal)}</strong> more to unlock <strong>{nextGift.name}</strong> for free.</p>
                 <progress aria-label={`Progress towards ${nextGift.name}`} value={subtotal} max={nextGift.minimumSpend} />
-                <small>{nextGift.name}</small>
+                <small>{earnedGift ? "This replaces your current gift." : nextGift.description}</small>
               </div>}
               {!offline && <p className="basket-certificate"><Icon name="sprout" size={18} /> Farmer-welfare certificate included</p>}
               <div className="summary-row summary-total" aria-live="polite"><span>{offline ? "Estimated total" : "Total"}</span><strong>{money(subtotal)}</strong></div>
@@ -782,15 +787,18 @@ function Bill({ order }) {
       <SellerDetails />
       <div className="bill-meta"><strong>{order.id}</strong><span>{new Date(order.createdAt).toLocaleDateString("en-IN")}</span></div>
       <p><strong>{order.customer.name}</strong><br />{order.customer.address}<br />{order.customer.phone}</p>
+      {order.gift && <aside className="bill-reward">
+        {order.gift.imageUrl ? <img className="gift-photo" src={order.gift.imageUrl} alt=""/> : <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" aria-hidden="true"><path d="M2 8h20v4H2zM4 12v9h16v-9M12 8v13M12 8C1 8 5-3 12 8c7-11 11 0 0 0Z"/></svg>}
+        <div><small>Your free gift</small><strong>{order.gift.name}</strong><p>{order.gift.description}</p></div>
+      </aside>}
       {order.items.map(line => (
         <div className="bill-line" key={line.productId}>
           <span>{line.name} · {line.weight}<small>{line.quantity} × {money(line.unitPrice)}</small></span>
           <strong>{money(line.lineTotal)}</strong>
         </div>
       ))}
-      {order.gift && <div className="bill-line"><span>{order.gift.name}</span><strong>Free gift</strong></div>}
       <div className="bill-line bill-total"><strong>Order total</strong><strong>{money(order.total)}</strong></div>
-      {order.hub && <><p>MSS freight at pickup · {money(order.freight)}</p><Tracking token={order.trackingToken}/></>}
+      {order.hub && <><p>MSS freight at pickup · {money(order.freight)}</p><HubMap hub={order.hub}/><Tracking token={order.trackingToken}/></>}
       <small>{order.payment === "razorpay" ? "Paid via Razorpay · " + order.paymentId : "Demo checkout. No payment was collected."}</small>
     </div>
   );
@@ -859,11 +867,74 @@ export function CertificateDialog({ order, replay, showCertificate, onClose }) {
   );
 }
 
+function ItemPhoto({ initial, busy, label="Product" }) {
+  const [preview, setPreview] = useState(initial);
+  const [processing, setProcessing] = useState(false);
+  const [error, setError] = useState("");
+  const input = useRef(null);
+  async function choose(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+    setProcessing(true);
+    setError("");
+    let bitmap;
+    try {
+      if (!["image/jpeg","image/png","image/webp"].includes(file.type) || file.size > 10*1024*1024)
+        throw Error();
+      bitmap = await createImageBitmap(file);
+      const canvas = document.createElement("canvas");
+      for (const size of [1000, 760, 512]) {
+        const scale = Math.min(1, size / Math.max(bitmap.width, bitmap.height));
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        let url = canvas.toDataURL("image/webp", .84);
+        if (!url.startsWith("data:image/webp;")) {
+          const ctx = canvas.getContext("2d");
+          ctx.globalCompositeOperation = "destination-over";
+          ctx.fillStyle = "#fff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          url = canvas.toDataURL("image/jpeg", .84);
+        }
+        if (url.startsWith("data:image/") && url.length <= 400023) {
+          setPreview(url);
+          return;
+        }
+      }
+      throw Error();
+    } catch {
+      input.current.value = "";
+      setError("Could not prepare this photo. Choose a JPG, PNG or WebP up to 10 MB.");
+    } finally {
+      bitmap?.close();
+      setProcessing(false);
+    }
+  }
+  return <div className="field-full photo-editor">
+    <img src={preview || "/rice-sack.svg"} alt={label+" preview"} />
+    <div>
+      <label>{label} image (optional)
+        <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy || processing} onChange={choose}/>
+      </label>
+      <small>{processing ? "Preparing photo…" : "JPG, PNG or WebP up to 10 MB"}</small>
+      {preview && <button type="button" className="remove-link" disabled={busy || processing} onClick={()=>{setPreview(null);input.current.value="";setError("")}}>Remove image</button>}
+      {error && <p role="alert" className="form-error">{error}</p>}
+      <input type="hidden" name="photo" value={processing ? "pending" : preview || ""} />
+    </div>
+  </div>;
+}
+
 function AdminPage({ storeData, onReload, onLogout }) {
   const [tab, setTab] = useState("products");
   const [orders, setOrders] = useState([]);
-  const [editingProduct, setEditingProduct] = useState(null);
-  const [editingGift, setEditingGift] = useState(null);
+  const [editor, setEditor] = useState(null);
+  const editingProduct = editor?.product;
+  const editingGift = editor?.gift;
+  function openEditor(value) {
+    setNotice("");
+    setError("");
+    setEditor(value);
+  }
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -893,7 +964,10 @@ function AdminPage({ storeData, onReload, onLogout }) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const photo = form.get("photo");
+    if (photo === "pending") return setError("Please wait for the photo preview before saving.");
     const payload = {
+      imageUrl: photo === editingProduct?.imageUrl ? undefined : photo || null,
       name: form.get("name"),
       description: form.get("description"),
       weight: form.get("weight"),
@@ -904,17 +978,17 @@ function AdminPage({ storeData, onReload, onLogout }) {
     };
     const target = editingProduct ? `/api/admin/products/${editingProduct.id}` : "/api/admin/products";
     const saved = await perform(() => api(target, { method: editingProduct ? "PUT" : "POST", body: JSON.stringify(payload) }), editingProduct ? "Rice pack updated." : "Rice pack added.");
-    if (saved) {
-      setEditingProduct(null);
-      formElement.reset();
-    }
+    if (saved) setEditor(null);
   }
 
   async function saveGift(event) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
+    const photo = form.get("photo");
+    if (photo === "pending") return setError("Please wait for the photo preview before saving.");
     const payload = {
+      imageUrl: photo === editingGift?.imageUrl ? undefined : photo || null,
       name: form.get("name"),
       description: form.get("description"),
       minimumSpend: Number(form.get("minimumSpend")),
@@ -922,10 +996,7 @@ function AdminPage({ storeData, onReload, onLogout }) {
     };
     const target = editingGift ? `/api/admin/gifts/${editingGift.id}` : "/api/admin/gifts";
     const saved = await perform(() => api(target, { method: editingGift ? "PUT" : "POST", body: JSON.stringify(payload) }), editingGift ? "Free gift updated." : "Free gift added.");
-    if (saved) {
-      setEditingGift(null);
-      formElement.reset();
-    }
+    if (saved) setEditor(null);
   }
 
   const certificateCount = orders.filter((order) => order.certificate).length;
@@ -953,24 +1024,26 @@ function AdminPage({ storeData, onReload, onLogout }) {
             <button role="tab" aria-selected={tab === "orders"} className={tab === "orders" ? "active" : ""} onClick={() => setTab("orders")}>Orders <span>{orders.length}</span></button>
           </div>
           {notice && <p className="admin-notice" role="status"><Icon name="check" size={17} /> {notice}</p>}
-          {error && <p className="form-error admin-error" role="alert">{error}</p>}
+          {!editor && error && <p className="form-error admin-error" role="alert">{error}</p>}
 
           {tab === "site" && <SiteEditor api={api} />}
           {tab === "products" && (
             <div className="admin-tab-content">
-              <div className="admin-section-heading"><div><p className="mini-kicker">THE RICE SHELF</p><h2>Products</h2></div><span>Manage the packs customers can order.</span></div>
+              <div className="admin-section-heading"><div><p className="mini-kicker">THE RICE SHELF</p><h2>Products</h2></div><button className="button button-primary" disabled={busy} onClick={()=>openEditor({product:null})}>+ Add rice pack</button></div>
               <div className="admin-list">
                 {storeData.products.map((product) => <article className="manage-row" key={product.id}>
-                  <span className="manage-art"><img src="/rice-sack.svg" alt="" /></span>
+                  <span className="manage-art"><img src={product.imageUrl || "/rice-sack.svg"} alt="" /></span>
                   <span className="manage-main"><strong>{product.name}</strong><small>{product.weight} · {product.stock} in stock · {product.highlight}</small></span>
                   <strong className="manage-price">{money(product.price)}</strong>
-                  <span className="manage-actions"><button className="icon-button" aria-label={`Edit ${product.name}`} onClick={() => { setEditingProduct(product); document.getElementById("product-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><Icon name="edit" size={17} /></button><button className="icon-button danger-icon" aria-label={`Delete ${product.name}`} onClick={() => { if (window.confirm(`Remove ${product.name} from the shop?`)) perform(() => api(`/api/admin/products/${product.id}`, { method: "DELETE" }), "Rice pack removed."); }}><Icon name="trash" size={17} /></button></span>
+                  <span className="manage-actions"><button className="icon-button" aria-label={`Edit ${product.name}`} onClick={()=>openEditor({product})} disabled={busy}><Icon name="edit" size={17} /></button><button className="icon-button danger-icon" aria-label={`Delete ${product.name}`} onClick={() => { if (window.confirm(`Remove ${product.name} from the shop?`)) perform(() => api(`/api/admin/products/${product.id}`, { method: "DELETE" }), "Rice pack removed."); }}><Icon name="trash" size={17} /></button></span>
                 </article>)}
-                {storeData.products.length === 0 && <p className="empty-note">No rice packs yet. Add the first one below.</p>}
+                {storeData.products.length === 0 && <p className="empty-note">No rice packs yet.</p>}
               </div>
-              <form key={editingProduct?.id ?? "new-product"} id="product-form" className="admin-form" onSubmit={saveProduct}>
-                <div className="admin-form-heading"><h3>{editingProduct ? "Edit rice pack" : "Add a rice pack"}</h3>{editingProduct && <button type="button" className="remove-link" onClick={() => setEditingProduct(null)}>Cancel edit</button>}</div>
+              {editor && <AdminDialog id="product-form" title={editingProduct ? "Edit rice pack" : "Add rice pack"}
+                submitLabel={editingProduct ? "Save changes" : "Add rice pack"} onClose={()=>openEditor(null)}
+                onSubmit={saveProduct} busy={busy} error={error}>
                 <div className="field-grid">
+                  <ItemPhoto initial={editingProduct?.imageUrl} busy={busy}/>
                   <label>Product name<input name="name" required maxLength={80} defaultValue={editingProduct?.name ?? ""} /></label>
                   <label>Pack size<input name="weight" required maxLength={40} placeholder="e.g. 5 kg" defaultValue={editingProduct?.weight ?? ""} /></label>
                   <label className="field-full">Description<input name="description" required maxLength={240} defaultValue={editingProduct?.description ?? ""} /></label>
@@ -980,38 +1053,39 @@ function AdminPage({ storeData, onReload, onLogout }) {
                   <datalist id="rice-types">{[...new Set(["Rice","Boiled Rice","Idli Rice","Raw Rice","Steam Rice","Double Boiled Rice","Dal","Millets","Traditional Rice",...storeData.products.map(p=>p.category).filter(Boolean)])].map(type=><option key={type} value={type}/>)}</datalist>
                   <label className="field-full">Short shelf label<input name="highlight" required maxLength={40} placeholder="e.g. Everyday favourite" defaultValue={editingProduct?.highlight ?? ""} /></label>
                 </div>
-                <button className="button button-primary" disabled={busy}>{busy ? "Saving…" : editingProduct ? "Save rice pack" : "Add to rice shelf"} <Icon name="arrow" size={16} /></button>
-              </form>
+              </AdminDialog>}
             </div>
           )}
 
           {tab === "gifts" && (
             <div className="admin-tab-content">
-              <div className="admin-section-heading"><div><p className="mini-kicker">A THANK-YOU FROM US</p><h2>Free gifts</h2></div><span>Customers receive the highest qualifying active gift.</span></div>
+              <div className="admin-section-heading"><div><p className="mini-kicker">A THANK-YOU FROM US</p><h2>Free gifts</h2></div><button className="button button-primary" disabled={busy} onClick={()=>openEditor({gift:null})}>+ Add free gift</button></div>
+              <p>Customers receive the highest qualifying active gift.</p>
               <div className="admin-list gift-admin-list">
                 {storeData.gifts.map((gift) => <article className="manage-row" key={gift.id}>
-                  <span className="manage-gift-icon"><Icon name="leaf" size={21} /></span>
+                  {gift.imageUrl ? <img className="gift-photo" src={gift.imageUrl} alt=""/> : <span className="manage-gift-icon"><Icon name="leaf" size={21} /></span>}
                   <span className="manage-main"><strong>{gift.name}</strong><small>{gift.description} · {gift.active ? "Active" : "Paused"}</small></span>
                   <strong className="manage-price">From {money(gift.minimumSpend)}</strong>
-                  <span className="manage-actions"><button className="icon-button" aria-label={`Edit ${gift.name}`} onClick={() => { setEditingGift(gift); document.getElementById("gift-form")?.scrollIntoView({ behavior: "smooth", block: "center" }); }}><Icon name="edit" size={17} /></button><button className="icon-button danger-icon" aria-label={`Delete ${gift.name}`} onClick={() => { if (window.confirm(`Remove ${gift.name} from free gifts?`)) perform(() => api(`/api/admin/gifts/${gift.id}`, { method: "DELETE" }), "Free gift removed."); }}><Icon name="trash" size={17} /></button></span>
+                  <span className="manage-actions"><button className="icon-button" aria-label={`Edit ${gift.name}`} onClick={()=>openEditor({gift})} disabled={busy}><Icon name="edit" size={17} /></button><button className="icon-button danger-icon" aria-label={`Delete ${gift.name}`} onClick={() => { if (window.confirm(`Remove ${gift.name} from free gifts?`)) perform(() => api(`/api/admin/gifts/${gift.id}`, { method: "DELETE" }), "Free gift removed."); }}><Icon name="trash" size={17} /></button></span>
                 </article>)}
-                {storeData.gifts.length === 0 && <p className="empty-note">No gifts yet. Add a thank-you gift below.</p>}
+                {storeData.gifts.length === 0 && <p className="empty-note">No gifts yet.</p>}
               </div>
-              <form key={editingGift?.id ?? "new-gift"} id="gift-form" className="admin-form" onSubmit={saveGift}>
-                <div className="admin-form-heading"><h3>{editingGift ? "Edit free gift" : "Add a free gift"}</h3>{editingGift && <button type="button" className="remove-link" onClick={() => setEditingGift(null)}>Cancel edit</button>}</div>
+              {editor && <AdminDialog id="gift-form" title={editingGift ? "Edit free gift" : "Add free gift"}
+                submitLabel={editingGift ? "Save changes" : "Add free gift"} onClose={()=>openEditor(null)}
+                onSubmit={saveGift} busy={busy} error={error}>
                 <div className="field-grid">
+                  <ItemPhoto label="Gift" initial={editingGift?.imageUrl} busy={busy}/>
                   <label>Gift name<input name="name" required maxLength={80} defaultValue={editingGift?.name ?? ""} /></label>
                   <label>Qualifying rice total (₹)<input name="minimumSpend" type="number" min="1" step="1" required defaultValue={editingGift?.minimumSpend ?? ""} /></label>
                   <label className="field-full">Gift description<input name="description" required maxLength={240} defaultValue={editingGift?.description ?? ""} /></label>
                   <label className="check-label field-full"><input name="active" type="checkbox" defaultChecked={editingGift?.active ?? true} /> Show this gift in the shop and award it on qualifying orders</label>
                 </div>
-                <button className="button button-primary" disabled={busy}>{busy ? "Saving…" : editingGift ? "Save gift" : "Add free gift"} <Icon name="arrow" size={16} /></button>
-              </form>
+              </AdminDialog>}
             </div>
           )}
 
           {tab === "enquiries" && <EnquiryAdmin api={api}/>}
-          {tab === "hubs" && <Hubs api={api} perform={perform} busy={busy}/>}
+          {tab === "hubs" && <Hubs api={api} perform={perform} busy={busy} saveError={error} clearError={()=>setError("")}/>}
           {tab === "orders" && (
             <div className="admin-tab-content">
               <div className="admin-section-heading"><div><p className="mini-kicker">FROM THE SHOP FLOOR</p><h2>Recent orders</h2></div><span>Customer and farmer-welfare details for each order.</span></div>
@@ -1070,7 +1144,9 @@ const emptyAccount = { profile: null, addresses: [], wishlist: [], preferences: 
 
 function App() {
   const [storeData, setStoreData] = useState(null);
-  const [cart, setCart] = useState(isShop ? readBasket : readSavedCart);
+  const [cart, setCart] = useState([]);
+  const [shopBuyer,setShopBuyer] = useState(null);
+  const buyerId = shopBuyer?.id;
   const [delivery, setDelivery] = useState(null);
   const [preview, setPreview] = useState(null);
   const [buyNow, setBuyNow] = useState(null);
@@ -1108,11 +1184,49 @@ function App() {
   const cartCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   useEffect(() => {
-    if (storeData && initialCartRequest.current) {
-      initialCartRequest.current = false;
-      setCartOpen(true);
+    if (!isShop) return;
+    let active = true;
+    async function refreshBuyer() {
+      const session = await currentBuyer();
+      if (!active) return;
+      const buyer = !session && initialCartRequest.current ? await loginPopup() : session;
+      if (!active) return;
+      if (!buyer && initialCartRequest.current) {
+        initialCartRequest.current = false;
+        history.replaceState(null, "", "/shop");
+      }
+      setShopBuyer(buyer);
+      setCart(readBasket(buyer?.id));
+      if (!buyer) setCartOpen(false);
     }
-  }, [storeData]);
+    refreshBuyer();
+    function restore(event) { if (event.persisted || event.key === "uzhavan-session-change") location.reload(); }
+    window.addEventListener("pageshow",restore);
+    window.addEventListener("storage",restore);
+    return () => {
+      active=false;
+      window.removeEventListener("pageshow",restore);
+      window.removeEventListener("storage",restore);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!storeData || !buyerId || !initialCartRequest.current) return;
+    initialCartRequest.current = false;
+    history.replaceState(null, "", "/shop");
+    setCartOpen(true);
+  }, [storeData, buyerId]);
+
+  async function shopAction(opener, product) {
+    const buyer = await requireBuyer(opener);
+    if (!buyer) return;
+    const items = readBasket(buyer.id);
+    setShopBuyer(buyer);
+    setCart(items);
+    setCartOrigin(opener);
+    setCartOpen(true);
+    if (product) addToCart(product, opener, items);
+  }
 
   async function reloadStore() {
     const nextStore = await api("/api/store");
@@ -1164,10 +1278,10 @@ function App() {
   }, [isAdmin, Boolean(storeData)]);
 
   useEffect(() => {
-    if (isAdmin) return;
-    try { localStorage.setItem(isShop ? basketKey : "ulavan-rice-cart", JSON.stringify(cart)); }
+    if (!buyerId) return;
+    try { localStorage.setItem(basketKey(buyerId), JSON.stringify(cart)); }
     catch { setToast("Your browser cannot save the cart between visits."); }
-  }, [cart]);
+  }, [cart,buyerId]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -1175,8 +1289,8 @@ function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  function addToCart(product, opener) {
-    const existing = cart.find((item) => item.productId === product.id);
+  function addToCart(product, opener, items = cart) {
+    const existing = items.find((item) => item.productId === product.id);
     if (existing && existing.quantity >= Math.min(100, product.stock ?? 100)) {
       setToast(`Only ${product.stock ?? 100} pack(s) of ${product.name} are available.`);
       return;
@@ -1199,8 +1313,8 @@ function App() {
       setToast("");
     }
     setCart(existing
-      ? cart.map((item) => item.productId === product.id ? { ...item, quantity: item.quantity + 1 } : item)
-      : [...cart, { productId: product.id, quantity: 1 }]);
+      ? items.map((item) => item.productId === product.id ? { ...item, quantity: item.quantity + 1 } : item)
+      : [...items, { productId: product.id, quantity: 1 }]);
   }
 
   function setCartQuantity(productId, quantity) {
@@ -1264,11 +1378,15 @@ function App() {
     <>
       {isAdmin
         ? <AdminPage storeData={storeData} onReload={reloadStore} onLogout={logoutAdmin} />
-        : <RiceShop offline={storeData.offline} onCart={event=>{setCartOrigin(event.currentTarget);setCartOpen(true)}} products={storeData.products} basket={cart} onAdd={addToCart} onBuy={product=>location.assign("/checkout?product="+encodeURIComponent(product.id))} />}
+        : <RiceShop offline={storeData.offline} buyer={shopBuyer} onCart={event=>shopAction(event.currentTarget)} products={storeData.products} basket={cart} onAdd={(product,opener)=>shopAction(opener,product)} onBuy={async product=>{
+          const next="/checkout?product="+encodeURIComponent(product.id);
+          const buyer = await requireBuyer();
+          if (buyer) location.assign(next);
+        }} />}
       {delivery && <BasketDelivery delivery={delivery} onFinish={setDelivery} />}
       {preview && <ProductPreview product={preview} onClose={() => setPreview(null)} onAdd={addToCart}
         onBuy={product => { setPreview(null); setBuyNow(product); }} />}
-      {(cartOpen || buyNow) && <CartDialog offline={storeData.offline} profile={{ name: "", phone: "", email: "", ...account.profile, address: account.addresses[0]?.address || "" }} direct={Boolean(buyNow)} items={buyNow ? [{ productId: buyNow.id, quantity: 1 }] : cart} products={storeData.products} gifts={storeData.gifts} hubs={storeData.hubs} paymentMode={storeData.paymentMode} entryTarget={cartOrigin} onClose={() => { setCartOpen(false); setBuyNow(null); setCartOrigin(null); }} onQuantity={setCartQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.productId !== id))} onComplete={completeOrder} />}
+      {buyerId && (cartOpen || buyNow) && <CartDialog offline={storeData.offline} profile={{ name: "", phone: "", email: "", ...account.profile, address: account.addresses[0]?.address || "" }} direct={Boolean(buyNow)} items={buyNow ? [{ productId: buyNow.id, quantity: 1 }] : cart} products={storeData.products} gifts={storeData.gifts} hubs={storeData.hubs} paymentMode={storeData.paymentMode} entryTarget={cartOrigin} onClose={() => { setCartOpen(false); setBuyNow(null); setCartOrigin(null); }} onQuantity={setCartQuantity} onRemove={(id) => setCart((current) => current.filter((item) => item.productId !== id))} onComplete={completeOrder} />}
       {profileOpen && <Account account={account} orders={orders} store={storeData} money={money}
         basketTotal={cart.reduce((total, item) => total + item.quantity * (storeData.products.find(p => p.id === item.productId)?.price || 0), 0)}
         update={changes => setAccount(current => ({ ...current, ...changes }))} toggle={toggleSaved}

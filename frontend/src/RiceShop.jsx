@@ -1,15 +1,17 @@
-import ReferencePrices, { listedProducts, offlineStore } from "./ReferencePrices";
+import MemberActions from "./MemberActions";
+import ReferencePrices, { offlineStore } from "./ReferencePrices";
 import SellerDetails from "./SellerDetails";
 import care from "./customer-care.html?raw";
 import { useEffect, useRef, useState } from "react";
-import { Tracking } from "./ParcelCheckout";
+import { currentBuyer, requireBuyer } from "./buyer";
 import { createRoot } from "react-dom/client";
 import "./RiceShop.css";
 
-export const basketKey = "uzhavan-basket";
-export function readBasket() {
+export const basketKey = id => "uzhavan-basket:" + id;
+export function readBasket(id) {
+  if (!id) return [];
   try {
-    const items = JSON.parse(localStorage.getItem(basketKey));
+    const items = JSON.parse(localStorage.getItem(basketKey(id)));
     return Array.isArray(items) ? items.filter(i => typeof i?.productId === "string" && Number.isInteger(i.quantity) && i.quantity > 0) : [];
   } catch { return []; }
 }
@@ -17,10 +19,10 @@ const price = n => "₹" + n.toLocaleString("en-IN");
 
 function Pack({ product }) {
   return <span className="grain-photo" aria-hidden="true">
-    <span className="grain-pack"><b>Uzhavan</b><small>BY SARAVANA RICE</small>
+    {product.imageUrl ? <img className="pack-photo" src={product.imageUrl} alt="" loading="lazy"/> : <span className="grain-pack"><b>Uzhavan</b><small>BY SARAVANA RICE</small>
       <span>{product.name}</span><img src="/uzhavan-fields.svg" alt="" />
       <small>{product.weight}</small>
-    </span>
+    </span>}
   </span>;
 }
 
@@ -43,16 +45,16 @@ function Shelf({ products, onAdd, selected, onBuy, basket, copy = false }) {
   })}</div>;
 }
 
-export function RiceShop({ products, basket, onAdd, onBuy, onCart, offline = false }) {
+export function RiceShop({ products, basket, onAdd, onBuy, onCart, buyer, offline = false }) {
   const id = new URLSearchParams(location.search).get("product");
   const selected = products.find(p => p.id === id);
   return <div className="grain-shop">
-    <header><a href="/">Uzhavan<small>BY SARAVANA RICE MART</small></a><button type="button" className="view-basket" onClick={onCart}>Cart ({basket.reduce((n,i)=>n+i.quantity,0)})</button></header>
+    <header><a href="/">Uzhavan<small>BY SARAVANA RICE MART</small></a>{buyer && <MemberActions user={buyer} count={basket.reduce((n,i)=>n+i.quantity,0)} onCart={onCart}/>}</header>
     <main className="grain-shelf" id="our-rice">
-      {!offline && <Tracking token={localStorage.getItem("uzhavan-last-tracking")} />}
+
       <a href={id ? "/shop" : "/#products"}>← {id ? "All rice varieties" : "Home"}</a>
       <h1>{selected ? selected.name : "Shop our rice"}</h1>
-      {offline ? <ReferencePrices /> : <p className="pickup-note">Prices in INR per pack. <a href="/shipping-and-delivery/">MSS counter pickup</a> with freight payable at collection. Choose Buy now to check out as a guest.</p>}
+      {offline ? <ReferencePrices /> : <p className="pickup-note">Prices in INR per pack. <a href="/shipping-and-delivery/">MSS counter pickup</a> with freight payable at collection. Sign in to add rice to your cart or buy now.</p>}
       <SellerDetails />
       {id && !selected && <p>This rice is no longer listed. Browse the available packs below.</p>}
       {!products.length && <p>There are no packs available today.</p>}
@@ -64,9 +66,9 @@ export function RiceShop({ products, basket, onAdd, onBuy, onCart, offline = fal
 
 function Featured({ onAdd }) {
   const [store, setStore] = useState(null);
-  const [basket, setBasket] = useState(readBasket);
+  const [basket, setBasket] = useState([]);
   useEffect(() => {
-    const sync = () => setBasket(readBasket());
+    const sync = event => setBasket(readBasket(event.detail));
     window.addEventListener("basketchange", sync);
     loadCatalogue().then(setStore);
     return () => window.removeEventListener("basketchange", sync);
@@ -149,14 +151,16 @@ export function mountShopping(root) {
     });
   }
   const slot = root.querySelector("#featured-store");
-  function addPack(product) {
-    const items = readBasket();
+  async function addPack(product, opener) {
+    const buyer = await requireBuyer(opener);
+    if (!buyer) return;
+    const items = readBasket(buyer.id);
     const line = items.find(item => item.productId === product.id);
     if (line) line.quantity = Math.min(line.quantity + 1, product.stock ?? 100, 100);
     else items.push({productId:product.id, quantity:1});
-    openCart(items);
+    openCart(items, buyer.id);
   }
-  async function openCart(items) {
+  async function openCart(items, id) {
     if (document.querySelector(".basket-window")) return;
     const dialog = document.createElement("dialog");
     dialog.className = "basket-window";
@@ -173,30 +177,41 @@ export function mountShopping(root) {
     root.inert = true;
     dialog.show();
     try {
-      localStorage.setItem(basketKey, JSON.stringify(items));
-      sync();
+      localStorage.setItem(basketKey(id), JSON.stringify(items));
+      sync(id);
       const [module, store] = await Promise.all([import("./BasketPopup.jsx"), loadCatalogue()]);
-      if (dialog.open) module.showBasket(dialog, store, items, sync);
+      if (dialog.open) module.showBasket(dialog, store, items, () => sync(id), basketKey(id));
     } catch {
       const message = dialog.querySelector("p");
       if (message) message.textContent = "Unable to open the basket. Please close and try again.";
     }
   }
   if (slot) createRoot(slot).render(<Featured onAdd={addPack} />);
-  const buttons = [...root.querySelectorAll(".customer-links")].map(slot => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "view-basket";
-    button.onclick = () => openCart(readBasket());
-    slot.before(button);
-    return button;
-  });
-  const sync = () => {
-    const count = readBasket().reduce((n,item)=>n+item.quantity,0);
-    buttons.forEach(button => button.textContent = "Cart (" + count + ")");
-    window.dispatchEvent(new Event("basketchange"));
+  const actions = createRoot(root.querySelector(".customer-links"));
+  let member;
+  async function showCart(event) {
+    const buyer = await requireBuyer(event.currentTarget);
+    if (buyer) openCart(readBasket(buyer.id), buyer.id);
+  }
+  const sync = id => {
+    const count = readBasket(id).reduce((n,item)=>n+item.quantity,0);
+    actions.render(member && member.id === id
+      ? <MemberActions user={member} count={count} onCart={showCart}/>
+      : <a href="/login">Log in</a>);
+    window.dispatchEvent(new CustomEvent("basketchange", {detail:id}));
   };
-  sync();
-  window.addEventListener("pageshow", sync);
-  window.addEventListener("storage", sync);
+  async function refresh() {
+    const buyer = await currentBuyer();
+    if (!buyer) document.querySelector(".basket-window")?.close();
+    member = buyer;
+    sync(buyer?.id);
+  }
+  window.addEventListener("uzhavan:signed-in", event => { member=event.detail; sync(member.id); });
+  sync(null);
+  refresh();
+  window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
+  window.addEventListener("storage", event => {
+    if (event.key === "uzhavan-session-change") location.reload();
+    else if (event.key?.startsWith("uzhavan-basket:")) refresh();
+  });
 }

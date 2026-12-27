@@ -28,9 +28,10 @@ export function mountTheme() {
 	/* ── Mobile Navigation ── */
 	const hamburger      = document.getElementById('hamburger');
 	const mobileOverlay  = document.getElementById('mobileNavOverlay');
-	const mobileClose    = document.getElementById('mobileNavClose');
+
 
 	function openMobileNav() {
+		mobileOverlay.inert = false;
 		mobileOverlay.classList.add('open');
 		hamburger.classList.add('active');
 		hamburger.setAttribute('aria-expanded', 'true');
@@ -38,6 +39,7 @@ export function mountTheme() {
 	}
 
 	function closeMobileNav() {
+		mobileOverlay.inert = true;
 		mobileOverlay.classList.remove('open');
 		hamburger.classList.remove('active');
 		hamburger.setAttribute('aria-expanded', 'false');
@@ -53,7 +55,12 @@ export function mountTheme() {
 			}
 		});
 	}
-	if (mobileClose) mobileClose.addEventListener('click', closeMobileNav);
+	header.addEventListener('click', event => {
+		if (mobileOverlay.classList.contains('open') && !hamburger.contains(event.target)) closeMobileNav();
+	}, true);
+	matchMedia('(min-width:1081px)').addEventListener('change', event => {
+		if (event.matches && mobileOverlay.classList.contains('open')) closeMobileNav();
+	});
 	if (mobileOverlay) {
 		mobileOverlay.addEventListener('click', function (e) {
 			if (e.target === mobileOverlay) closeMobileNav();

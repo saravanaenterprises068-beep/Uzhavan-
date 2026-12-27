@@ -34,6 +34,24 @@ test("Admin workflows and customer-facing store", {skip:!host}, async t => {
     assert.deepEqual(Object.keys(await store()).sort(),["gifts","hubs","paymentMode","products"]);
   });
   const initial=await store();
+  await t.test("product image upload, retention, removal and access",async()=>{
+    const path="admin/products";
+    const sample=initial.products[0];
+    const photo="UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
+    const imageUrl="data:image/webp;base64,"+photo;
+    await request(path,"POST",{...sample,imageUrl},401,"");
+    for (const invalid of ["invalid", "data:image/jpeg;base64,"+photo, "https://example.org/image.jpg"]) {
+      await request(path,"POST",{...sample,imageUrl:invalid},400);
+    }
+    const item=await request(path,"POST",{...sample,imageUrl},201);
+    assert.equal(item.imageUrl,imageUrl);
+    assert.ok(!("photo" in item));
+    assert.equal((await store()).products.find(p=>p.id===item.id).imageUrl,imageUrl);
+    const detail=path+"/"+item.id;
+    assert.equal((await request(detail,"PUT",sample)).imageUrl,imageUrl);
+    assert.equal((await request(detail,"PUT",{...item,imageUrl:null})).imageUrl,undefined);
+    await request(detail,"DELETE",undefined,204);
+  });
   const samples={
     products:{...initial.products[0],category:"Raw Rice",price:345},
     gifts:{...initial.gifts[0],active:true},
@@ -98,18 +116,52 @@ test("Admin workflows and customer-facing store", {skip:!host}, async t => {
       assert.equal((await request(path,"PUT",{status:"Closed"})).status,"Closed");
     }
   });
-  await t.test("stock, gift award, guest checkout, tracking and logout",async()=>{
+  await t.test("stock, gift award, customer-only checkout, tracking and logout",async()=>{
     const rice=initial.products[0],hub=initial.hubs[0];
+    const imageUrl="data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA";
+    const gift=initial.gifts[0];
+    await request("admin/gifts/"+gift.id,"PUT",{...gift,imageUrl:"bad"},400);
+    await request("admin/gifts/"+gift.id,"PUT",{...gift,imageUrl});
+    const mapsUrl="https://maps.app.goo.gl/example";
+    await request("admin/hubs/"+hub.id,"PUT",{...hub,mapsUrl:"https://example.org/maps"},400);
+    await request("admin/hubs/"+hub.id,"PUT",{...hub,mapsUrl});
     const body={customer:{name:"Test",phone:"9000000000"},days:10,hubId:hub.id,freight:hub.freight,subtotal:rice.price*4,items:[{productId:rice.id,quantity:4}]};
+    await request("orders","POST",body,401);
+    const adminCookie=cookie;
+    const originalFetch=globalThis.fetch;
+    let code;
+    process.env.RESEND_API_KEY="mock";
+    process.env.RESEND_FROM_EMAIL="shop@example.test";
+    globalThis.fetch=async (path,options)=>{
+      if(path!=="https://api.resend.com/emails") return originalFetch(path,options);
+      code=JSON.parse(options.body).text.match(/\b[0-9]{6}\b/)[0];
+      return Response.json({id:"mock"});
+    };
+    try {
+      const {challengeId}=await request("account/signup","POST",{...body.customer,email:"customer@example.test",password:"customer-test-password"},202);
+      const verified=await originalFetch(url+"account/verify",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challengeId,code})});
+      assert.equal(verified.status,200);
+      cookie=verified.headers.get("set-cookie").split(";")[0];
+    } finally { globalThis.fetch=originalFetch; }
+    const buyerCookie=cookie;
+    const changes={name:"Updated buyer",phone:"9888888888",email:"ignored@example.test"};
+    await request("account","PATCH",changes,401,"");
+    await request("account","PATCH",{...changes,phone:"123"},400);
+    const updated=await request("account","PATCH",changes);
+    assert.equal(updated.email,"customer@example.test");
+    assert.equal(updated.phone,changes.phone);
+    assert.equal((await request("account")).name,changes.name);
     for(const days of [0,731,1.5])await request("orders","POST",{...body,days},400);
     await request("orders","POST",{...body,items:[{productId:rice.id,quantity:rice.stock},{productId:rice.id,quantity:1}]},400);
     const order=await request("orders","POST",body,201);
-    assert.ok(order.gift);
+    cookie=adminCookie;
+    assert.equal(order.gift.imageUrl,imageUrl);
+    assert.equal(order.hub.mapsUrl,mapsUrl);
     assert.equal((await store()).products[0].stock,rice.stock-4);
     assert.equal((await request("admin/orders"))[0].id,order.id);
     await request("admin/orders/"+order.id+"/tracking","PUT",{gc:"x"},400);
     await request("admin/orders/"+order.id+"/tracking","PUT",{gc:"test123"});
-    assert.deepEqual(await request("tracking/"+order.trackingToken),{gc:"TEST123"});
+    assert.deepEqual(await request("tracking/"+order.trackingToken,"GET",undefined,200,buyerCookie),{gc:"TEST123"});
     await request("admin/logout","POST",{},204);
     await request("admin/orders","GET",undefined,401);
   });

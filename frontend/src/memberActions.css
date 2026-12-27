@@ -1,0 +1,13 @@
+.member-actions {position:relative;display:flex;gap:10px;align-items:center;font:600 15px/1.4 "DM Sans",Arial,sans-serif;color:#44291e;z-index:50}
+.member-actions :is(.cart-symbol,.account-symbol) {display:grid;place-items:center;width:42px;height:42px;padding:0;border-radius:50%;cursor:pointer;border:1px solid #e7cbb5;background:#fff9f0;color:#863922;position:relative}
+.member-actions .account-symbol {background:#8c3d2b;border-color:#8c3d2b;color:white}
+.member-actions .cart-symbol span {position:absolute;top:-5px;right:-5px;min-width:19px;padding:1px 4px;border-radius:14px;color:white;background:#88371f;font:bold 11px/16px Arial;border:2px solid white}
+.member-actions .account-options {position:absolute;top:calc(100% + 12px);right:0;width:min(270px,76vw);border-radius:16px;background:#fffdf9;border:1px solid #ead9c9;box-shadow:0 14px 48px #47231324;padding:7px;white-space:normal;text-align:left;overflow-wrap:anywhere}
+.account-options>div {padding:12px;border-bottom:1px solid #ecdfcf;margin-bottom:4px}
+.account-options span {display:block;color:#765e51;font-size:13px;font-weight:400}
+.member-actions .account-options :is(a,button) {display:flex;align-items:center;gap:12px;width:100%;padding:12px;color:#4c3023;background:none;border:0;border-radius:9px;font:inherit;text-decoration:none;cursor:pointer}
+.member-actions .account-options :is(a,button):hover,.member-actions .cart-symbol:hover {background:#f6eadd}
+.member-actions .account-options svg {color:#8c3d2b;width:18px}
+.member-actions :focus-visible {outline:3px solid #c9853a;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){.account-options {animation:account-drop .18s ease-out} @keyframes account-drop{from{opacity:0;transform:translateY(-6px)}}}
+@media(max-width:480px){.member-actions {gap:7px}.member-actions :is(.cart-symbol,.account-symbol){width:40px;height:40px}}

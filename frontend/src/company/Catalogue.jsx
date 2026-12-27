@@ -89,7 +89,7 @@ export function Catalogue({filters, Pack, onAdd}) {
               <p className="catalogue-price">₹{product.price.toLocaleString("en-IN")} · {product.weight} · {failed ? "Listed price" : product.stock ? "In stock" : "Out of stock"}</p>
             </div>
             <div className="product-info-footer">
-              <button type="button" className="btn btn-primary" disabled={product.stock === 0} onClick={() => onAdd(product)}>{product.stock === 0 ? "Sold out" : "Add to cart"}</button>
+              <button type="button" className="btn btn-primary" disabled={product.stock === 0} onClick={event => onAdd(product, event.currentTarget)}>{product.stock === 0 ? "Sold out" : "Add to cart"}</button>
               {!failed && <button className="ps-cat" onClick={() => document.querySelector('[data-quote-modal="products"]')._quoteOpen(product.name)}>Get a quote</button>}
             </div>
           </div>

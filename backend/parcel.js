@@ -41,6 +41,18 @@ export function editHub(store, method, id, input, newId) {
     lat: number(input.lat, 6, 38, "latitude"), lng: number(input.lng, 68, 98, "longitude"),
     freight: number(input.freight, 0, 10000, "freight per bag")
   };
+  if (input.mapsUrl?.trim?.()) {
+    const link = text(input.mapsUrl, "Google Maps link", 2048);
+    let url;
+    try { url = new URL(link); } catch { check(false, "Enter a valid Google Maps link."); }
+    const {hostname, pathname} = url;
+    const googleMaps = (["google.com","www.google.com","google.co.in","www.google.co.in","goo.gl"].includes(hostname) &&
+      (pathname === "/maps" || pathname.startsWith("/maps/"))) ||
+      ["maps.app.goo.gl","maps.google.com","maps.google.co.in","share.google"].includes(hostname);
+    check(googleMaps && url.protocol === "https:" && !url.username && !url.password && !url.port,
+      "Use an HTTPS Google Maps link or leave it blank to use the coordinates.");
+    hub.mapsUrl = link;
+  }
   check(Number.isInteger(hub.freight), "Enter freight in whole rupees.");
   if (method === "POST") hubs.push(hub);
   else hubs[index] = hub;

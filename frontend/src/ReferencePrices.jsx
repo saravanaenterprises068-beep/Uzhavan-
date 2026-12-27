@@ -12,6 +12,6 @@ export function basketEnquiry(lines) {
 
 export default function ReferencePrices() {
   return <p className="catalogue-note" role="status">
-    Prices per pack as of {catalogue.date}. Add packs to your cart and review the estimated total. Online payment and stock checks are temporarily unavailable.
+    Prices per pack as of {catalogue.date}. Sign-in, stock checks and online payments are temporarily unavailable.
   </p>;
 }

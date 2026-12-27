@@ -46,7 +46,7 @@ function showContact(root, saved) {
     branch.append(call(), element("a", "Chat on WhatsApp", "https://wa.me/919952499582"));
     if (contact.email) branch.append(element("a", contact.email, "mailto:" + contact.email));
     slot.replaceChildren(branch);
-    if (phone) for (const label of ["B2B", "Drumstick supply", "Exports"]) {
+    if (phone) for (const label of ["B2B",  "Exports"]) {
       const group = element("div", "");
       group.append(element("strong", label), call());
       slot.append(group);

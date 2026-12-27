@@ -52,13 +52,14 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
     headers:{"Content-Type":"application/json",...headers}});
   const store = () => http(url+"/api/store").then(r=>r.json());
   const {products:[rice],hubs:[hub]} = await store();
-  const data = {days:30,reminderConsent:true,customer:{name:"Test Receiver", phone:"9000000000",whatsapp:true},
+  const today = new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Kolkata"});
+  const supplyDate = new Date(Date.parse(today)+30*86400000).toISOString().slice(0,10);
+  const data = {supplyDate,reminderConsent:true,customer:{name:"Test Receiver", phone:"9000000000",whatsapp:true},
     hubId:hub.id,freight:hub.freight,items:[{productId:rice.id,quantity:2}],subtotal:rice.price*2};
-  assert.equal((await post("orders",data)).status,403);
+  assert.equal((await post("orders",data)).status,401);
   assert.equal((await post("admin/hubs",{})).status,401);
-  for (const change of [{freight:0},{subtotal:1},{hubId:"invalid"},{customer:{phone:"123"}}]) {
-    assert.equal((await post("payment/start",{...data,...change})).status,change.subtotal ? 409 : 400);
-  }
+  assert.equal((await post("payment/start",data)).status,401);
+  assert.equal((await post("payment/start",{...data,accountCheckout:false})).status,401);
   const rejected = await post("account/signup",{...data.customer,email:"rejected@example.test",password:"test-only-password"});
   assert.equal(rejected.status,503);
   assert.equal(rejected.headers.get("set-cookie"),null);
@@ -80,6 +81,9 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   };
   const buyer = await signup("buyer@example.test");
   const other = await signup("other@example.test");
+  for (const change of [{supplyDate:today},{supplyDate:"2027-02-30"},{supplyDate:"2099-01-01"},{freight:0},{subtotal:1},{hubId:"invalid"},{customer:{phone:"123"}}]) {
+    assert.equal((await post("payment/start",{...data,...change},{cookie:buyer})).status,change.subtotal ? 409 : 400);
+  }
   const loginRequest = await post("account/login",{email:"buyer@example.test",password:"test-only-password"});
   assert.equal(loginRequest.status,202);
   assert.equal(loginRequest.headers.get("set-cookie"),null);
@@ -100,19 +104,22 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   const sign = (text,key) => createHmac("sha256",key).update(text).digest("hex");
   const verify = {razorpay_order_id:payment.order_id,razorpay_payment_id:payment.id,
     razorpay_signature:sign("order_mock|pay_mock","mocksecret")};
-  assert.equal((await post("payment/verify",{...verify,razorpay_signature:"bad"})).status,400);
+  assert.equal((await post("payment/verify",{...verify,razorpay_signature:"bad"},{cookie:buyer})).status,400);
+  assert.equal((await post("payment/verify",verify)).status,401);
+  assert.equal((await post("payment/verify",verify,{cookie:other})).status,404);
   payment.status="authorized";
-  assert.equal((await post("payment/verify",verify)).status,409);
+  assert.equal((await post("payment/verify",verify,{cookie:buyer})).status,409);
   assert.equal(sent.length,0);
   payment.status="captured";
   const event = {event:"payment.captured",payload:{payment:{entity:{...payment,amount}}}};
   assert.equal((await post("razorpay/webhook",event)).status,403);
   const hook = await post("razorpay/webhook",event,{"x-razorpay-signature":sign(JSON.stringify(event),"hook")});
   assert.equal(hook.status,204);
-  const order = await (await post("payment/verify",verify)).json();
+  const order = await (await post("payment/verify",verify,{cookie:buyer})).json();
   assert.equal(order.certificate.customerName, data.customer.name);
   assert.equal(order.certificate.orderId, order.id);
-  assert.ok(Math.abs(Date.parse(order.remindAt)-Date.parse(order.createdAt)-30*86400000)<1000);
+  assert.equal(order.days,30);
+  assert.equal(order.remindAt,supplyDate+"T03:30:00.000Z");
   assert.equal(order.freight,218);
   assert.equal(order.total,data.subtotal);
   assert.equal((await store()).products[0].stock,rice.stock-2);
@@ -146,5 +153,9 @@ test("MSS checkout validates, charges only rice, and fulfils captured payments o
   assert.equal(sent[2].template.name,"reminder");
   assert.equal(sent[2].to,"91"+data.customer.phone);
   assert.equal(sent[2].template.components[0].parameters[2].text,"30");
-  assert.deepEqual(await http(url+"/api/tracking/"+order.trackingToken).then(r=>r.json()),{gc:"QA123"});
+  const track = cookie=>http(url+"/api/tracking/"+order.trackingToken,{headers:{cookie}});
+  assert.equal((await track("")).status,401);
+  assert.equal((await track(other)).status,404);
+  assert.deepEqual(await (await track(buyer)).json(),{gc:"QA123"});
+  assert.equal((await post("payment/verify",verify,{cookie:other})).status,404);
 });

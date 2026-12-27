@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import { CartDialog } from "./App";
-import { basketKey } from "./RiceShop";
 import shopStyles from "./styles.css?inline";
 import deliveryStyles from "./BasketDelivery.css?inline";
 
@@ -24,7 +23,7 @@ function BasketPopup({ dialog, store, items, save }) {
     />;
 }
 
-export function showBasket(dialog, store, items, sync) {
+export function showBasket(dialog, store, items, sync, basketKey) {
   const save = next => {
     localStorage.setItem(basketKey, JSON.stringify(next));
     sync();

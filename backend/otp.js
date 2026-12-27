@@ -14,6 +14,20 @@ function sweep() {
 }
 setInterval(sweep,60000).unref();
 
+function deliveryFailure(error, sender) {
+  const status = error?.statusCode;
+  const detail = String(error?.message || "");
+  if (status === 403 && /@resend\.dev>?$/i.test(sender) &&
+      /only send testing emails|own email address|testing emails to/i.test(detail)) {
+    fail("Email verification is in test mode. Only the Resend account owner's email can receive codes until the shop verifies a sender domain.", 503);
+  }
+  if (status === 401 || status === 403 || /domain is not verified/i.test(detail)) {
+    fail("Email verification needs attention from the shop. Please contact support.", 503);
+  }
+  if (status === 429) fail("The email service has reached its sending limit. Please try again later.", 503);
+  fail("We could not send the code. Please try again in a minute.", 503);
+}
+
 export async function issueCode(user,action) {
   const sender = process.env.RESEND_FROM_EMAIL?.trim();
   const apiKey = process.env.RESEND_API_KEY?.trim();
@@ -45,12 +59,21 @@ export async function issueCode(user,action) {
       </div>`,
       text: "Your code to " + purpose + " is " + code + ". " + note
     }, {signal:AbortSignal.timeout(15000)});
-    if (error || !data?.id) {
-      console.error("Resend did not accept OTP email", error?.statusCode);
-      throw new Error("Email rejected");
-    }
-  } catch {
-    fail("We could not send the code. Please try again in a minute.",503);
+    if (error) throw error;
+    if (!data?.id) throw new Error("Resend returned no email ID");
+  } catch (error) {
+    const message = String(error?.message || "")
+      .replaceAll(email, "[recipient]")
+      .replaceAll(sender, "[sender]")
+      .replaceAll(apiKey, "[redacted]")
+      .replace(/\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b/g, "[email]")
+      .slice(0, 240);
+    console.error("Resend OTP email failed", {
+      statusCode: Number.isInteger(error?.statusCode) ? error.statusCode : undefined,
+      type: typeof error?.name === "string" ? error.name : "UnknownError",
+      message,
+    });
+    deliveryFailure(error, sender);
   }
   if (recent.get(email) !== window || window.next !== now+60000) fail("Use the newest email code.");
   for (const [key,item] of pending) if (item.user.email===email) pending.delete(key);

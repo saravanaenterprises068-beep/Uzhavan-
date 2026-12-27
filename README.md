@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Open the homepage at `http://localhost:5173/`, the shop at `/shop`, or the dashboard at `/admin`. The API listens on port 4000. Use `/signup`, `/login` and `/profile` for customer accounts. Orders placed while signed in are linked to that account. Guest orders stay separate. Checkout runs at `/checkout`.
+Open the homepage at `http://localhost:5173/`, the shop at `/shop`, or the dashboard at `/admin`. The API listens on port 4000. Use `/signup`, `/login` and `/profile` for customer accounts. Browsing is public. Cart, Buy now, checkout and tracking require a verified customer session. Checkout runs at `/checkout`.
 
 ## Store behavior
 
@@ -50,7 +50,7 @@ Signup and login send a six-digit code using the Resend SDK and [Resend HTTPS AP
 1. [Verify a sender domain](https://resend.com/domains) in Resend using the DNS records it provides.
 2. [Create a sending API key](https://resend.com/api-keys). Set `RESEND_API_KEY` in the backend environment only.
 3. Set `RESEND_FROM_EMAIL` to a plain address on the verified domain, for example `otp@yourdomain.com`. For testing only, `onboarding@resend.dev` can send to the Resend account owner's email.
-4. Save and redeploy the backend. Missing credentials or a rejected send prevent account creation and login. Guest checkout and admin access are separate.
+4. Save and redeploy the backend. Missing credentials or a rejected send prevent account creation and login. Shopping requires a verified customer session. Admin access is separate.
 
 
 Codes expire after five minutes or five failed guesses. Resending after 60 seconds replaces the prior code. Pending codes are held in memory on the single backend instance. Request a new code after restarting it. The emulator tests use a mocked mailer.
@@ -84,7 +84,7 @@ For a single Render web service use the repository root, build with `npm ci --in
 Before sharing the public HTTPS URL, confirm registered name, physical address, email, phone, applicable registrations and approved shipping, cancellation, return and refund wording in the admin homepage editor. Verify product availability, INR prices, pickup counters and freight. Send a contact request and verify receipt in Admin. Check the following paths signed out.
 
 - About and contact at `/about-us/` and `/contact-us/`
-- Pricing at `/shop`. Select Buy now to reach guest checkout.
+- Pricing at `/shop`. Pricing is public. Cart, Buy now, checkout and order tracking require customer login. Provide reviewers with a dedicated test account and arrange OTP access.
 - `/terms-and-conditions/`, `/privacy-policy/`, `/cancellation-and-refund-policy/` and `/shipping-and-delivery/`
 
 Follow [Razorpay's website instructions](https://razorpay.com/docs/payments/dashboard/account-settings/business-website-details). Payment review is accessible before credentials are configured. Complete a test payment with test keys on an isolated store before accepting payments. Test captures still create orders and change inventory.

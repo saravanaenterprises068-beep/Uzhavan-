@@ -36,3 +36,39 @@ test("OTP cooldown, replacement, single use, expiry and lockout", async t=>{
   await assert.rejects(issueCode(user,"login"),{status:503});
   assert.equal(codes.length,4);
 });
+
+test("OTP send failures log provider diagnostics without credentials or email addresses", async t=>{
+  process.env.RESEND_API_KEY="resend-test-secret";
+  process.env.RESEND_FROM_EMAIL="sender@example.test";
+  t.mock.method(globalThis,"fetch",async()=>Response.json(
+    {name:"validation_error",statusCode:403,message:"Sender sender@example.test cannot send to person@example.test"},
+    {status:403}
+  ));
+  let logged;
+  t.mock.method(console,"error",(...args)=>{logged=args});
+
+  await assert.rejects(issueCode({email:"person@example.test"},"signup"),{status:503});
+  assert.equal(logged[0],"Resend OTP email failed");
+  assert.equal(logged[1].statusCode,403);
+  assert.match(logged[1].message,/Sender \[sender\] cannot send to \[recipient\]/);
+  assert.doesNotMatch(JSON.stringify(logged),/sender@example\.test|person@example\.test|resend-test-secret/);
+});
+
+test("Resend sandbox rejection explains the sender restriction without exposing the owner", async t=>{
+  process.env.RESEND_API_KEY="mock";
+  process.env.RESEND_FROM_EMAIL="onboarding@resend.dev";
+  t.mock.method(globalThis,"fetch",async()=>Response.json({
+    name:"validation_error",statusCode:403,
+    message:"You can only send testing emails to your own email address (owner@example.test)."
+  },{status:403}));
+  const log=t.mock.method(console,"error",()=>{});
+  for (const action of ["signup","login"]) {
+    await assert.rejects(issueCode({email:action+"@example.test"},action),error=>{
+      assert.equal(error.status,503);
+      assert.match(error.message,/test mode/);
+      assert.doesNotMatch(error.message,/owner@example.test|try again in a minute/);
+      return true;
+    });
+  }
+  assert.doesNotMatch(JSON.stringify(log.mock.calls.map(c=>c.arguments)),/owner@example.test/);
+});
