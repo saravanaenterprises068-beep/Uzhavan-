@@ -32,10 +32,11 @@ Firestore is the only persistent shop store. The backend uses Firebase Admin wit
 
 On Windows, run `./backend/protect-firebase.ps1 -Path "C:/path/to/service-account.json"` in PowerShell 7 to save an encrypted, user-restricted copy under `backend/.secrets/`. Set `FIREBASE_WINDOWS_DPAPI=true` and `FIREBASE_PROJECT_ID=uzhavan-8b86a` in the ignored `backend/.env`. Remove the old GOOGLE_APPLICATION_CREDENTIALS entry. Restart the backend after replacing the key. The encrypted file is specific to the local Windows profile and excluded from Git.
 
-For Render, leave FIREBASE_WINDOWS_DPAPI unset and configure these service environment variables.
+For Render, set NODE_ENV=production and omit PORT, FIREBASE_WINDOWS_DPAPI and all emulator variables. Configure the project ID and choose one credential source.
 
 - `FIREBASE_PROJECT_ID=uzhavan-8b86a`
-- `GOOGLE_APPLICATION_CREDENTIALS` pointing to a private service account file outside the repository. Use a Render secret file such as `/etc/secrets/firebase-service-account.json`.
+- `FIREBASE_SERVICE_ACCOUNT_JSON` containing the complete, single-line JSON object from the service account file. Preserve escaped newlines in the private key. This takes precedence over the file setting. Windows development uses DPAPI first when enabled.
+- Alternatively, use `GOOGLE_APPLICATION_CREDENTIALS` pointing to a private service account file outside the repository. Use a Render secret file such as `/etc/secrets/firebase-service-account.json`.
 
 The shop lives at `shops/uzhavan` with subcollections for its records. Only a completely empty shop is seeded with starter products. Existing data is loaded at startup.
 

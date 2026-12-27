@@ -40,13 +40,28 @@ export async function openFirestore(emulatorShop = "uzhavan") {
   const emulator = process.env.FIRESTORE_EMULATOR_HOST;
   const projectId = emulator ? "demo-uzhavan" : process.env.FIREBASE_PROJECT_ID;
   if (!emulator && projectId !== "uzhavan-8b86a") throw Error("Check FIREBASE_PROJECT_ID.");
-  const protectedLocal = process.env.FIREBASE_WINDOWS_DPAPI === "true";
-  if (!emulator && !protectedLocal && process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-    const credential = JSON.parse(await readFile(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));
-    if (credential.project_id !== projectId) throw Error("Service account project does not match FIREBASE_PROJECT_ID.");
-  }
   const options = {projectId};
-  if (!emulator) options.credential = protectedLocal ? await windowsCredential(projectId) : applicationDefault();
+  if (!emulator) {
+    if (process.platform === "win32" && process.env.FIREBASE_WINDOWS_DPAPI === "true") {
+      options.credential = await windowsCredential(projectId);
+    } else if (process.env.FIREBASE_SERVICE_ACCOUNT_JSON) {
+      try {
+        const account = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
+        if (account.type !== "service_account" || account.project_id !== projectId || !account.client_email || !account.private_key) {
+          throw Error("Invalid service account");
+        }
+        options.credential = cert(account);
+      } catch {
+        throw Error("Check FIREBASE_SERVICE_ACCOUNT_JSON. Use the complete service account JSON for FIREBASE_PROJECT_ID.");
+      }
+    } else {
+      if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+        const credential = JSON.parse(await readFile(process.env.GOOGLE_APPLICATION_CREDENTIALS,"utf8"));
+        if (credential.project_id !== projectId) throw Error("Service account project does not match FIREBASE_PROJECT_ID.");
+      }
+      options.credential = applicationDefault();
+    }
+  }
   const app = initializeApp(options);
   const db = getFirestore(app);
   const root = db.collection("shops").doc(emulator ? emulatorShop : "uzhavan");
